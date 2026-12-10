@@ -1,6 +1,7 @@
 //! RexProvider against rex-client's fake Rex Server.
 use lapis_terminal_rex::{
-    ClientInfo, MuxClaimMode, MuxDirection, MuxOwnership, MuxSplitSide, RexProvider,
+    ClientInfo, MuxClaimMode, MuxCreateSession, MuxDirection, MuxOwnership, MuxRect, MuxSize,
+    MuxSplitSide, RexProvider,
 };
 use rex_client::{
     snapshot::{TAG_FINISH, encode_snapshot},
@@ -100,7 +101,10 @@ fn fixture(stream: FakeStreamScript) -> Fixture {
             "com.superlogical.terminal.format" => json!({"content": "SCREEN"}),
             "block.close" => json!({"block_id": payload["block_id"], "revision": revision + 1}),
             "session.new_window" => json!({"window_id": "window:new", "block_ids": ["block:3"], "revision": revision + 1}),
-            "session.create" => json!({"session_id": "session:new", "initial_windows": [{"window_id": "window:n", "revision": 1}]}),
+            "session.create" => json!({"session_id": "session:new", "initial_windows": [{"window_id": "window:n", "block_ids": ["block:n"], "revision": 1}]}),
+            "session.list_clients" => json!({"clients": [{"client_id": "client:app"}, {"client_id": "client:fake"}]}),
+            "session.float_block" => json!({"layer_id": "layer:new", "revision": revision + 1}),
+            "session.move_block" => json!({"created_split_id": "split:m", "revision": revision + 1}),
             "session.zoom_block" => json!({"block_id": payload["block_id"], "zoomed": payload["zoom"], "revision": revision + 1}),
             "com.superlogical.terminal.write" => json!({"bytes_written": 1}),
             _ => json!({"revision": revision}),
@@ -424,20 +428,174 @@ fn list_and_create_sessions() {
     let json = serde_json::to_value(&sessions[0]).unwrap();
     assert_eq!(
         json,
-        json!({"sessionId": SESSION, "label": "work", "windowCount": 1})
+        json!({"sessionId": SESSION, "label": "work", "windowCount": 1, "attachedClients": 2})
     );
-    let created = f.provider.create_session(Some("new")).unwrap();
+    let created = f
+        .provider
+        .create_session(&MuxCreateSession {
+            label: Some("new".into()),
+            cwd: Some("/work".into()),
+            size: Some(MuxSize {
+                cols: 120,
+                rows: 40,
+            }),
+        })
+        .unwrap();
     assert_eq!(
         (created.session_id.as_str(), created.window_count),
         ("session:new", 1)
     );
-    let create = methods(&f.rex)
-        .into_iter()
-        .find(|(method, _)| method == "session.create")
-        .unwrap()
-        .1;
+    let calls = methods(&f.rex);
+    let find = |name: &str| {
+        calls
+            .iter()
+            .find(|(method, _)| method == name)
+            .unwrap_or_else(|| panic!("{name} not called"))
+            .1
+            .clone()
+    };
+    let create = find("session.create");
     assert_eq!(create["label"], "new");
-    assert!(create["initial_windows"][0]["layout"]["block"].is_object());
+    assert_eq!(
+        create["initial_windows"][0]["layout"]["block"]["options"],
+        json!({"cwd": "/work"})
+    );
+    let resize = find("com.superlogical.terminal.resize");
+    assert_eq!(
+        (resize["session_id"].clone(), resize["block_id"].clone()),
+        (json!("session:new"), json!("block:n"))
+    );
+    assert_eq!(resize["args"], json!({"columns": 120, "rows": 40}));
+
+    let before = methods(&f.rex).len();
+    let bad = MuxCreateSession {
+        size: Some(MuxSize { cols: 0, rows: 40 }),
+        ..MuxCreateSession::default()
+    };
+    assert!(f.provider.create_session(&bad).is_err());
+    assert_eq!(methods(&f.rex).len(), before, "a bad size sends nothing");
+}
+
+#[test]
+fn floating_and_move_commands_map_to_rex_methods() {
+    let f = fixture(script(b"", FakeStreamEnd::Hold, None));
+    f.provider.attach(SESSION).unwrap();
+    let rect = |x, y, width, height| MuxRect {
+        x,
+        y,
+        width,
+        height,
+    };
+    f.provider
+        .float_pane(SESSION, "block:1", true, Some(rect(0.1, 0.2, 0.5, 0.4)))
+        .unwrap();
+    // Docking an already tiled pane changes nothing.
+    let before = methods(&f.rex).len();
+    f.provider
+        .float_pane(SESSION, "block:1", false, None)
+        .unwrap();
+    assert_eq!(methods(&f.rex).len(), before);
+    f.provider
+        .float_pane(SESSION, "block:9", false, None)
+        .unwrap();
+    f.provider
+        .move_pane(
+            SESSION,
+            "block:9",
+            "block:1",
+            MuxDirection::Column,
+            MuxSplitSide::Before,
+        )
+        .unwrap();
+    f.provider
+        .move_layer(SESSION, "layer:f", rect(0.0, 0.5, 0.5, 0.5))
+        .unwrap();
+    f.provider
+        .minimize_layer(SESSION, "layer:f", false)
+        .unwrap();
+
+    let calls = methods(&f.rex);
+    let all = |name: &str| -> Vec<Value> {
+        calls
+            .iter()
+            .filter(|(method, _)| method == name)
+            .map(|(_, payload)| payload.clone())
+            .collect()
+    };
+    let floats = all("session.float_block");
+    assert_eq!(floats.len(), 1);
+    assert_eq!(floats[0]["block_id"], "block:1");
+    assert_eq!(floats[0]["bounds"], json!([0.1, 0.2, 0.5, 0.4]));
+    let moves = all("session.move_block");
+    assert_eq!(
+        moves,
+        vec![
+            json!({"session_id": SESSION, "block_id": "block:9", "anchor_block_id": "block:1",
+                   "direction": "horizontal", "side": "after"}),
+            json!({"session_id": SESSION, "block_id": "block:9", "anchor_block_id": "block:1",
+                   "direction": "vertical", "side": "before"}),
+        ]
+    );
+    assert_eq!(
+        all("session.resize_layer")[0],
+        json!({"session_id": SESSION, "layer_id": "layer:f", "bounds": [0.0, 0.5, 0.5, 0.5]})
+    );
+    assert_eq!(
+        all("session.set_layer_state")[0],
+        json!({"session_id": SESSION, "layer_id": "layer:f", "state": "normal"})
+    );
+
+    // Default float bounds.
+    f.provider
+        .float_pane(SESSION, "block:1", true, None)
+        .unwrap();
+    assert_eq!(
+        all_after(&f.rex, "session.float_block").last().unwrap()["bounds"],
+        json!([0.15, 0.15, 0.7, 0.7])
+    );
+
+    // Rejected before any call.
+    let before = methods(&f.rex).len();
+    assert!(
+        f.provider
+            .move_layer(SESSION, "layer:f", rect(0.6, 0.0, 0.5, 0.5))
+            .is_err()
+    );
+    assert!(
+        f.provider
+            .float_pane(SESSION, "block:1", true, Some(rect(0.0, 0.0, 0.0, 0.5)))
+            .is_err()
+    );
+    assert!(
+        f.provider
+            .move_pane(
+                SESSION,
+                "block:1",
+                "block:1",
+                MuxDirection::Row,
+                MuxSplitSide::After
+            )
+            .is_err()
+    );
+    assert!(
+        f.provider
+            .float_pane(SESSION, "block:missing", false, None)
+            .is_err()
+    );
+    assert!(
+        f.provider
+            .minimize_layer("session:other", "layer:f", true)
+            .is_err()
+    );
+    assert_eq!(methods(&f.rex).len(), before);
+}
+
+fn all_after(rex: &FakeRex, name: &str) -> Vec<Value> {
+    methods(rex)
+        .into_iter()
+        .filter(|(method, _)| method == name)
+        .map(|(_, payload)| payload)
+        .collect()
 }
 
 #[test]

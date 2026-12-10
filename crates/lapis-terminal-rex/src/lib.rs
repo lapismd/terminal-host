@@ -11,8 +11,9 @@ mod replay;
 pub use events::{MuxEvent, MuxEvents};
 pub use lapis_terminal_service::Output;
 pub use model::{
-    MuxClaimMode, MuxDirection, MuxLayer, MuxNode, MuxOwnership, MuxPane, MuxPaneKind, MuxRect,
-    MuxSessionSummary, MuxSessionView, MuxSize, MuxSplitSide, MuxWindow, PROVIDER,
+    MuxClaimMode, MuxCreateSession, MuxDirection, MuxLayer, MuxNode, MuxOwnership, MuxPane,
+    MuxPaneKind, MuxRect, MuxSessionSummary, MuxSessionView, MuxSize, MuxSplitSide, MuxWindow,
+    PROVIDER,
 };
 pub use rex_client::{ClientInfo, RexTransport, UnixTransport};
 
@@ -24,10 +25,11 @@ use rex_client::{
     SessionView, StreamEnd, StreamEvent, TerminalStream,
     apc::RexMessage,
     methods::{
-        CreateSession, InitialWindow, LayoutSpec, NewSplit, NewWindow, OwnMode, ResizePane, Side,
-        SplitDirection,
+        CreateSession, InitialWindow, LayerState, LayoutSpec, MoveBlock, NewSplit, NewWindow,
+        OwnMode, ResizePane, Side, SplitDirection,
     },
     ordered::OrderedWriter,
+    view::{LayerKind, Rect},
 };
 use std::{
     collections::HashMap,
@@ -48,6 +50,13 @@ const MAX_WRITE: usize = 64 * 1024;
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 const RESUME_WINDOW: Duration = Duration::from_secs(60);
 const MAX_BACKOFF: Duration = Duration::from_secs(5);
+/// Where a floated pane goes when the host gives no bounds (TH-REX-013).
+const DEFAULT_FLOAT: MuxRect = MuxRect {
+    x: 0.15,
+    y: 0.15,
+    width: 0.7,
+    height: 0.7,
+};
 
 fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
@@ -221,32 +230,59 @@ impl RexProvider {
                     Ok(view) => view.value.windows.len(),
                     Err(_) => 0,
                 };
+                let attached_clients = control
+                    .session_list_clients(&session.session_id)
+                    .await
+                    .ok()
+                    .map(|clients| clients.len());
                 summaries.push(MuxSessionSummary {
                     session_id: session.session_id,
                     label: session.label,
                     window_count,
+                    attached_clients,
                 });
             }
             Ok(summaries)
         })
     }
 
-    /// Creates a session with one shell window.
-    pub fn create_session(&self, label: Option<&str>) -> io::Result<MuxSessionSummary> {
+    /// Creates a session with one shell window (TH-REX-014).
+    pub fn create_session(&self, options: &MuxCreateSession) -> io::Result<MuxSessionSummary> {
+        if let Some(size) = options.size {
+            check_size(size.cols, size.rows)?;
+        }
         let control = self.control()?;
+        let layout = match &options.cwd {
+            Some(cwd) => LayoutSpec::shell_in(cwd.clone()),
+            None => LayoutSpec::shell(),
+        };
         let args = CreateSession {
-            label: label.map(str::to_owned),
+            label: options.label.clone(),
             initial_windows: vec![InitialWindow {
                 window_label: None,
-                layout: LayoutSpec::shell(),
+                layout,
             }],
         };
-        let label = label.map(str::to_owned);
+        let label = options.label.clone();
+        let size = options.size;
         self.run(async move {
             let created = control.session_create(&args).await.map_err(failure)?;
+            let windows = created.initial_windows.unwrap_or_default();
+            if let Some(size) = size {
+                let blocks = windows
+                    .iter()
+                    .flat_map(|window| window.block_ids.iter().flatten());
+                for block_id in blocks {
+                    control
+                        .terminal_resize(&created.session_id, block_id, size.cols, size.rows)
+                        .await
+                        .map_err(failure)?;
+                }
+            }
             Ok(MuxSessionSummary {
                 label: label.unwrap_or_else(|| created.session_id.clone()),
-                window_count: created.initial_windows.map_or(1, |windows| windows.len()),
+                window_count: windows.len().max(1),
+                attached_clients: Some(0),
                 session_id: created.session_id,
             })
         })
@@ -317,10 +353,7 @@ impl RexProvider {
             session_id: session_id.to_owned(),
             anchor_id: Some(anchor_pane_id.to_owned()),
             direction: split_direction(direction),
-            side: match side {
-                MuxSplitSide::Before => Side::Before,
-                MuxSplitSide::After => Side::After,
-            },
+            side: split_side(side),
             ratio,
             layout: LayoutSpec::shell(),
             focus: true,
@@ -422,6 +455,109 @@ impl RexProvider {
         })
     }
 
+    /// Moves a tiled pane into a new floating layer, or docks a floating
+    /// pane back into the tiled layout (TH-REX-013).
+    pub fn float_pane(
+        &self,
+        session_id: &str,
+        pane_id: &str,
+        floating: bool,
+        bounds: Option<MuxRect>,
+    ) -> io::Result<()> {
+        let control = self.mirrored(session_id)?;
+        let session = session_id.to_owned();
+        let pane = pane_id.to_owned();
+        if floating {
+            let rect = window_rect(bounds.unwrap_or(DEFAULT_FLOAT))?;
+            return self.run(async move {
+                control
+                    .session_float_block(&session, &pane, rect)
+                    .await
+                    .map_err(failure)?;
+                Ok(())
+            });
+        }
+        let Some(anchor) = self.inner.dock_anchor(session_id, pane_id)? else {
+            return Ok(());
+        };
+        let args = MoveBlock {
+            session_id: session,
+            block_id: pane,
+            anchor_block_id: anchor,
+            direction: Some(SplitDirection::Horizontal),
+            side: Some(Side::After),
+            ratio: None,
+        };
+        self.run(async move {
+            control.session_move_block(&args).await.map_err(failure)?;
+            Ok(())
+        })
+    }
+
+    /// Moves a pane beside another, splitting the target (TH-REX-013).
+    pub fn move_pane(
+        &self,
+        session_id: &str,
+        pane_id: &str,
+        target_pane_id: &str,
+        direction: MuxDirection,
+        side: MuxSplitSide,
+    ) -> io::Result<()> {
+        if pane_id == target_pane_id {
+            return Err(invalid("A pane cannot move beside itself"));
+        }
+        let control = self.mirrored(session_id)?;
+        let args = MoveBlock {
+            session_id: session_id.to_owned(),
+            block_id: pane_id.to_owned(),
+            anchor_block_id: target_pane_id.to_owned(),
+            direction: Some(split_direction(direction)),
+            side: Some(split_side(side)),
+            ratio: None,
+        };
+        self.run(async move {
+            control.session_move_block(&args).await.map_err(failure)?;
+            Ok(())
+        })
+    }
+
+    /// Moves or resizes a floating layer.
+    pub fn move_layer(&self, session_id: &str, layer_id: &str, bounds: MuxRect) -> io::Result<()> {
+        let rect = window_rect(bounds)?;
+        let control = self.mirrored(session_id)?;
+        let (session_id, layer_id) = (session_id.to_owned(), layer_id.to_owned());
+        self.run(async move {
+            control
+                .session_resize_layer(&session_id, &layer_id, rect)
+                .await
+                .map_err(failure)?;
+            Ok(())
+        })
+    }
+
+    /// Minimizes a floating layer to a chip, or restores it.
+    pub fn minimize_layer(
+        &self,
+        session_id: &str,
+        layer_id: &str,
+        minimized: bool,
+    ) -> io::Result<()> {
+        let control = self.mirrored(session_id)?;
+        let (session_id, layer_id) = (session_id.to_owned(), layer_id.to_owned());
+        let state = if minimized {
+            LayerState::Minimized
+        } else {
+            LayerState::Normal
+        };
+        self.run(async move {
+            control
+                .session_set_layer_state(&session_id, &layer_id, state, false)
+                .await
+                .map_err(failure)?;
+            Ok(())
+        })
+    }
+
     /// Queues UTF-8 input for a pane; writes to one pane stay in order.
     pub fn write(&self, stream_id: Uuid, bytes: &[u8]) -> io::Result<()> {
         if bytes.len() > MAX_WRITE {
@@ -440,9 +576,7 @@ impl RexProvider {
     /// Requests a pane size. Rex applies it only for the block's owner, or
     /// when nobody owns it.
     pub fn resize(&self, stream_id: Uuid, cols: u16, rows: u16) -> io::Result<()> {
-        if !(1..=500).contains(&cols) || !(1..=500).contains(&rows) {
-            return Err(invalid("Invalid terminal size"));
-        }
+        check_size(cols, rows)?;
         let pane = self.inner.pane(stream_id)?;
         let control = self.control()?;
         self.run(async move {
@@ -501,6 +635,47 @@ impl Drop for RexProvider {
     }
 }
 
+fn split_side(side: MuxSplitSide) -> Side {
+    match side {
+        MuxSplitSide::Before => Side::Before,
+        MuxSplitSide::After => Side::After,
+    }
+}
+
+fn check_size(cols: u16, rows: u16) -> io::Result<()> {
+    if (1..=500).contains(&cols) && (1..=500).contains(&rows) {
+        Ok(())
+    } else {
+        Err(invalid("Invalid terminal size"))
+    }
+}
+
+/// Window-fraction bounds that fit inside the window.
+fn window_rect(bounds: MuxRect) -> io::Result<Rect> {
+    let MuxRect {
+        x,
+        y,
+        width,
+        height,
+    } = bounds;
+    let fits = [x, y, width, height].iter().all(|value| value.is_finite())
+        && x >= 0.0
+        && y >= 0.0
+        && width > 0.0
+        && height > 0.0
+        && x + width <= 1.0 + f64::EPSILON
+        && y + height <= 1.0 + f64::EPSILON;
+    if !fits {
+        return Err(invalid("Layer bounds must fit inside the window"));
+    }
+    Ok(Rect {
+        x,
+        y,
+        w: width,
+        h: height,
+    })
+}
+
 fn split_direction(direction: MuxDirection) -> SplitDirection {
     match direction {
         MuxDirection::Row => SplitDirection::Horizontal,
@@ -519,6 +694,51 @@ impl Inner {
             .get(&stream_id)
             .cloned()
             .ok_or_else(not_found)
+    }
+
+    /// The tiled pane a floating pane docks beside, or `None` when the pane
+    /// is already tiled.
+    fn dock_anchor(&self, session_id: &str, pane_id: &str) -> io::Result<Option<String>> {
+        let state = lock(&self.state);
+        let mirror = state.sessions.get(session_id).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::NotFound, "Rex session is not attached")
+        })?;
+        let in_layer = |layer: &&rex_client::view::Layer| {
+            layer.blocks.iter().any(|block| block.block_id == pane_id)
+                || layer
+                    .layout
+                    .as_ref()
+                    .is_some_and(|layout| layout.block_ids().contains(&pane_id))
+        };
+        let (window, layer) = mirror
+            .view
+            .windows
+            .iter()
+            .find_map(|window| {
+                window
+                    .layers
+                    .iter()
+                    .find(in_layer)
+                    .map(|layer| (window, layer))
+            })
+            .ok_or_else(not_found)?;
+        if layer.kind == LayerKind::Tiled {
+            return Ok(None);
+        }
+        let tiled: Vec<&str> = window
+            .layers
+            .iter()
+            .filter(|layer| layer.kind == LayerKind::Tiled)
+            .filter_map(|layer| layer.layout.as_ref())
+            .flat_map(|layout| layout.block_ids())
+            .collect();
+        let anchor = window
+            .focused_block_id
+            .as_deref()
+            .filter(|focused| tiled.contains(focused))
+            .or_else(|| tiled.first().copied())
+            .ok_or_else(|| invalid("The window has no tiled pane to dock beside"))?;
+        Ok(Some(anchor.to_owned()))
     }
 
     fn mapped(&self, session_id: &str) -> io::Result<MuxSessionView> {

@@ -176,6 +176,17 @@ pub struct MuxSessionSummary {
     pub session_id: String,
     pub label: String,
     pub window_count: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attached_clients: Option<usize>,
+}
+
+/// Options for a new session (TH-REX-014).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MuxCreateSession {
+    pub label: Option<String>,
+    pub cwd: Option<String>,
+    /// Both or neither; applied to the new blocks.
+    pub size: Option<MuxSize>,
 }
 
 /// What the mapping needs beyond the Rex view.

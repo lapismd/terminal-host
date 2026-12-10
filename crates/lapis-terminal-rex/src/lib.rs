@@ -19,7 +19,7 @@ pub use rex_client::{ClientInfo, RexTransport, UnixTransport};
 
 use events::EventLog;
 use model::{PaneContext, map_view};
-use replay::Replay;
+use replay::{Replay, Signal};
 use rex_client::{
     ControlConnection, ControlEvent, ControlOptions, ErrorCode, ReconnectToken, RexError,
     SessionView, StreamEnd, StreamEvent, TerminalStream,
@@ -92,6 +92,9 @@ fn failure(error: RexError) -> io::Error {
     io::Error::new(kind, message)
 }
 
+/// Streams one multi-pane read may name (TH-REX-015).
+pub const MAX_STREAM_READS: usize = 64;
+
 fn gone(error: &RexError) -> bool {
     matches!(error, RexError::Server(server)
         if matches!(server.code, ErrorCode::NotFound | ErrorCode::SessionNotFound))
@@ -108,6 +111,8 @@ struct Pane {
 impl Pane {
     fn stop(&self) {
         let _ = self.stop.send(true);
+        // A reader waiting on this pane learns it is gone.
+        self.replay.wake();
     }
 }
 
@@ -133,6 +138,8 @@ struct Inner {
     control: Mutex<Option<Arc<ControlConnection>>>,
     state: Mutex<State>,
     events: EventLog,
+    /// Wakes multi-pane output readers (TH-REX-015).
+    output: Arc<Signal>,
     closed: AtomicBool,
 }
 
@@ -173,6 +180,7 @@ impl RexProvider {
             control: Mutex::new(None),
             state: Mutex::new(State::default()),
             events: EventLog::default(),
+            output: Arc::new(Signal::default()),
             closed: AtomicBool::new(false),
         });
         let provider = Self {
@@ -609,6 +617,40 @@ impl RexProvider {
         self.inner.pane(stream_id)?.replay.read(cursor, timeout)
     }
 
+    /// Reads several panes at once, waiting up to `timeout` until any of them
+    /// has output, exits, or is gone (TH-REX-015). Each entry answers one
+    /// requested stream: `None` when the provider no longer streams it. Only
+    /// streams with news are returned, unless the wait times out, which
+    /// returns an empty list.
+    pub fn read_streams(
+        &self,
+        cursors: &[(Uuid, u64)],
+        timeout: Duration,
+    ) -> io::Result<Vec<(Uuid, Option<Output>)>> {
+        if cursors.len() > MAX_STREAM_READS {
+            return Err(invalid("Too many Rex streams in one read"));
+        }
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            let seen = self.inner.output.current();
+            let mut ready = Vec::new();
+            for &(stream_id, cursor) in cursors {
+                let Ok(pane) = self.inner.pane(stream_id) else {
+                    ready.push((stream_id, None));
+                    continue;
+                };
+                let output = pane.replay.read(cursor, Duration::ZERO)?;
+                if !output.bytes.is_empty() || output.truncated || !output.running {
+                    ready.push((stream_id, Some(output)));
+                }
+            }
+            if !ready.is_empty() || std::time::Instant::now() >= deadline {
+                return Ok(ready);
+            }
+            self.inner.output.wait(seen, deadline);
+        }
+    }
+
     /// View events after `cursor`, waiting up to `timeout` for one.
     pub fn events(&self, cursor: u64, timeout: Duration) -> MuxEvents {
         self.inner.events.read(cursor, timeout)
@@ -1017,7 +1059,7 @@ impl Inner {
             let pane = Arc::new(Pane {
                 session_id: session_id.to_owned(),
                 block_id: block_id.clone(),
-                replay: Replay::default(),
+                replay: Replay::with_signal(self.output.clone()),
                 writer: Mutex::new(None),
                 stop,
             });

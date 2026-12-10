@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/lapis-terminal-service"]
+members = ["crates/lapis-terminal-service", "crates/lapis-terminal-rex"]
 resolver = "3"
 
 [profile.dev]

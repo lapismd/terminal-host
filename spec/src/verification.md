@@ -18,3 +18,16 @@
 | TH-GOV-002  | Implemented | tracked change map names Rust/Cargo and repository policy owners                                                   |
 | TH-GOV-003  | Implemented | this table contains exactly one row for every current requirement ID                                               |
 | TH-GOV-004  | Implemented | local and CI-called `ci/check-rust-only.sh` tracked-file audit                                                     |
+| TH-ARCH-005 | Implemented | private `crates/lapis-terminal-rex/Cargo.toml` pins `rex-client` by exact Git revision; `ci/check-rust-only.sh` requires the crate and `rex.md` |
+| TH-REX-001  | Implemented | `RexProvider::connect` requires an absolute socket path; the crate calls no listener or server-administration method |
+| TH-REX-002  | Implemented | `RexProvider::run` serves the synchronous API on a provider-owned runtime; `attach` enforces the eight-session limit |
+| TH-REX-003  | Implemented | `tests/rex.rs` `attach_maps_the_view_and_claims_in_request_mode` and `a_newer_view_publishes_an_event_and_streams_new_panes` |
+| TH-REX-004  | Implemented | `tests/rex.rs` attach and newer-view cases check pane IDs, stream IDs, unsupported kind and `self`/`other` ownership |
+| TH-REX-005  | Implemented | `tests/rex.rs` `attach_maps_the_view_and_claims_in_request_mode` and `detach_releases_blocks_without_closing_them` |
+| TH-REX-006  | Implemented | `tests/rex.rs` `a_newer_view_publishes_an_event_and_streams_new_panes` covers refresh, new streams and ignoring older revisions |
+| TH-REX-007  | Implemented | `tests/rex.rs` `pane_output_is_seeded_with_the_formatted_screen`; `replay.rs` unit tests cover bounds, truncation and completion |
+| TH-REX-008  | Implemented | `tests/rex.rs` `a_dropped_stream_resumes_with_the_exact_count` and `a_closed_block_completes_its_pane` |
+| TH-REX-009  | Implemented | `tests/rex.rs` `writes_stay_in_order_and_must_be_utf8` covers order, UTF-8 and size bounds |
+| TH-REX-010  | Implemented | `tests/rex.rs` `a_control_drop_reconnects_and_resyncs` checks the reconnect token, re-read and resync event |
+| TH-REX-011  | Implemented | `tests/rex.rs` `layout_commands_map_to_rex_methods` and `list_and_create_sessions` |
+| TH-REX-012  | Implemented | `events.rs` unit tests; `tests/rex.rs` `a_destroyed_session_publishes_a_closed_event`; `failure` maps errors to code-only messages |

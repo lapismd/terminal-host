@@ -27,6 +27,9 @@ require_path crates/lapis-terminal-service/src/lib.rs
 require_path crates/lapis-terminal-service/src/output.rs
 require_path crates/lapis-terminal-service/src/session.rs
 require_path crates/lapis-terminal-service/tests/pty.rs
+require_path crates/lapis-terminal-rex/Cargo.toml
+require_path crates/lapis-terminal-rex/src/lib.rs
+require_path spec/src/rex.md
 require_path spec/book.toml
 require_path spec/src/SUMMARY.md
 require_path spec/src/architecture.md

@@ -8,6 +8,9 @@ retired and must not be restored.
 
 - Keep `Cargo.toml`, `Cargo.lock` and `crates/lapis-terminal-service/**` in this
   repository. Do not relocate or duplicate the Rust implementation.
+- `crates/lapis-terminal-rex/**` mirrors a local Rex Server into the plugin's
+  provider-neutral mux model. Rex wire protocol belongs to the `rex-client`
+  repository; bump its pinned Git revision instead of copying protocol code.
 - The crate remains private (`publish = false`) and consumers pin exact Git
   revisions.
 - Hosts own authentication, vault admission and transport. Plugins own terminal

@@ -460,6 +460,31 @@ fn list_and_create_sessions() {
         create["initial_windows"][0]["layout"]["block"]["options"],
         json!({"cwd": "/work"})
     );
+    // Rex rejects terminal methods on a session the connection has not attached.
+    let order: Vec<&str> = calls
+        .iter()
+        .map(|(method, _)| method.as_str())
+        .filter(|method| {
+            [
+                "session.create",
+                "session.attach",
+                "com.superlogical.terminal.resize",
+                "session.detach",
+            ]
+            .contains(method)
+        })
+        .collect();
+    assert_eq!(
+        order,
+        [
+            "session.create",
+            "session.attach",
+            "com.superlogical.terminal.resize",
+            "session.detach"
+        ]
+    );
+    assert_eq!(find("session.attach")["session_id"], "session:new");
+    assert_eq!(find("session.detach")["session_id"], "session:new");
     let resize = find("com.superlogical.terminal.resize");
     assert_eq!(
         (resize["session_id"].clone(), resize["block_id"].clone()),

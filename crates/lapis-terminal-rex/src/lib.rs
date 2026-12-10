@@ -269,15 +269,30 @@ impl RexProvider {
             let created = control.session_create(&args).await.map_err(failure)?;
             let windows = created.initial_windows.unwrap_or_default();
             if let Some(size) = size {
+                // Terminal methods need a connection attached to the session;
+                // the new session is not attached, so attach only to size it.
+                control
+                    .session_attach(&created.session_id)
+                    .await
+                    .map_err(failure)?;
+                let mut resized = Ok(());
                 let blocks = windows
                     .iter()
                     .flat_map(|window| window.block_ids.iter().flatten());
                 for block_id in blocks {
-                    control
+                    resized = control
                         .terminal_resize(&created.session_id, block_id, size.cols, size.rows)
                         .await
-                        .map_err(failure)?;
+                        .map_err(failure);
+                    if resized.is_err() {
+                        break;
+                    }
                 }
+                let detached = control
+                    .session_detach(&created.session_id)
+                    .await
+                    .map_err(failure);
+                resized.and(detached)?;
             }
             Ok(MuxSessionSummary {
                 label: label.unwrap_or_else(|| created.session_id.clone()),

@@ -362,6 +362,37 @@ impl RexProvider {
         })
     }
 
+    /// Renames a mirrored session. An empty label restores Rex's default.
+    pub fn rename_session(&self, session_id: &str, label: &str) -> io::Result<()> {
+        let control = self.mirrored(session_id)?;
+        let (session_id, label) = (session_id.to_owned(), label.to_owned());
+        self.run(async move {
+            control
+                .session_set_label(&session_id, &label)
+                .await
+                .map_err(failure)?;
+            Ok(())
+        })
+    }
+
+    /// Renames a window of a mirrored session. An empty label restores Rex's
+    /// default.
+    pub fn rename_window(&self, session_id: &str, window_id: &str, label: &str) -> io::Result<()> {
+        let control = self.mirrored(session_id)?;
+        let (session_id, window_id, label) = (
+            session_id.to_owned(),
+            window_id.to_owned(),
+            label.to_owned(),
+        );
+        self.run(async move {
+            control
+                .session_set_window_label(&session_id, &window_id, &label)
+                .await
+                .map_err(failure)?;
+            Ok(())
+        })
+    }
+
     /// Splits a pane with a new shell and returns the new pane's ID.
     pub fn split(
         &self,

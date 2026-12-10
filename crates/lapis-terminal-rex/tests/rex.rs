@@ -647,3 +647,75 @@ fn close_detaches_everything_and_fences_calls() {
     assert!(!f.provider.events(0, Duration::ZERO).available);
     f.provider.close().unwrap();
 }
+
+#[test]
+fn one_read_waits_on_many_panes() {
+    let f = fixture(script(b"live", FakeStreamEnd::Hold, None));
+    *f.revision.lock().unwrap() = (3, true);
+    let view = f.provider.attach(SESSION).unwrap();
+    let one = view.panes["block:1"].stream_id.unwrap();
+    let two = view.panes["block:2"].stream_id.unwrap();
+    let mut cursors = vec![(one, 0u64), (two, 0u64)];
+    let mut seen: std::collections::HashMap<uuid::Uuid, Vec<u8>> = Default::default();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while (seen.get(&one).map_or(0, Vec::len) < 12 || seen.get(&two).map_or(0, Vec::len) < 11)
+        && Instant::now() < deadline
+    {
+        for (stream, output) in f
+            .provider
+            .read_streams(&cursors, Duration::from_millis(200))
+            .unwrap()
+        {
+            let output = output.expect("both panes stream");
+            seen.entry(stream).or_default().extend(&output.bytes);
+            for entry in &mut cursors {
+                if entry.0 == stream {
+                    entry.1 = output.cursor;
+                }
+            }
+        }
+    }
+    assert_eq!(seen[&one], b"\x1bcSCREENlive");
+    assert_eq!(seen[&two], b"\x1bcSCREENtwo");
+
+    // Nothing new: the read waits out its timeout and reports nothing.
+    let started = Instant::now();
+    assert!(
+        f.provider
+            .read_streams(&cursors, Duration::from_millis(150))
+            .unwrap()
+            .is_empty()
+    );
+    assert!(started.elapsed() >= Duration::from_millis(140));
+
+    // An unknown stream answers at once as gone.
+    let unknown = uuid::Uuid::new_v4();
+    let read = f
+        .provider
+        .read_streams(&[(unknown, 0)], Duration::from_secs(5))
+        .unwrap();
+    assert_eq!(read.len(), 1);
+    assert_eq!(read[0].0, unknown);
+    assert!(read[0].1.is_none());
+
+    // Detaching wakes a waiting reader, which learns both panes are gone.
+    let waiting = std::thread::scope(|scope| {
+        let reader = scope.spawn(|| {
+            let started = Instant::now();
+            let read = f
+                .provider
+                .read_streams(&cursors, Duration::from_secs(5))
+                .unwrap();
+            (read, started.elapsed())
+        });
+        std::thread::sleep(Duration::from_millis(50));
+        f.provider.detach(SESSION).unwrap();
+        reader.join().unwrap()
+    });
+    assert!(waiting.1 < Duration::from_secs(4));
+    assert!(waiting.0.iter().all(|(_, output)| output.is_none()));
+    assert_eq!(waiting.0.len(), 2);
+
+    let many: Vec<_> = (0..65).map(|_| (uuid::Uuid::new_v4(), 0)).collect();
+    assert!(f.provider.read_streams(&many, Duration::ZERO).is_err());
+}

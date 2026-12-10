@@ -33,3 +33,4 @@
 | TH-REX-012  | Implemented | `events.rs` unit tests; `tests/rex.rs` `a_destroyed_session_publishes_a_closed_event`; `failure` maps errors to code-only messages                                             |
 | TH-REX-013  | Implemented | `tests/rex.rs` `floating_and_move_commands_map_to_rex_methods` covers float, dock, move, layer bounds, minimize and rejected input                                             |
 | TH-REX-014  | Implemented | `tests/rex.rs` `list_and_create_sessions` covers create options, size, window and client counts; pane reads from cursor 0 in `pane_output_is_seeded_with_the_formatted_screen` |
+| TH-REX-015  | Implemented | `tests/rex.rs` `one_read_waits_on_many_panes` covers seeded reads across two panes, an idle timeout, an unknown stream and a detach waking a waiting read; `replay.rs` `appends_wake_a_shared_signal` |

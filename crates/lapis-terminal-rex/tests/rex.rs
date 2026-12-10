@@ -354,6 +354,11 @@ fn layout_commands_map_to_rex_methods() {
     assert_eq!(resize["before_block_id"], "block:1");
     assert_eq!(find("session.zoom_block")["zoom"], true);
     assert_eq!(find("block.close")["block_id"], "block:2");
+    f.provider.rename_session(SESSION, "ops").unwrap();
+    f.provider
+        .rename_window(SESSION, "window:w", "editor")
+        .unwrap();
+    assert!(f.provider.rename_session("session:other", "x").is_err());
     assert!(
         calls
             .iter()
@@ -364,6 +369,18 @@ fn layout_commands_map_to_rex_methods() {
             .iter()
             .any(|(method, _)| method == "session.disown_block")
     );
+    let calls = methods(&f.rex);
+    let label = calls
+        .iter()
+        .find(|(method, _)| method == "session.set_label")
+        .expect("session.set_label not called");
+    assert_eq!(label.1["label"], "ops");
+    let window = calls
+        .iter()
+        .find(|(method, _)| method == "session.set_window_label")
+        .expect("session.set_window_label not called");
+    assert_eq!(window.1["window_id"], "window:w");
+    assert_eq!(window.1["label"], "editor");
 }
 
 #[test]

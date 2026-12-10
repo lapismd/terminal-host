@@ -1,0 +1,18 @@
+[package]
+name = "lapis-terminal-rex"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Mirrors Rex terminal multiplexer sessions into a provider-neutral mux model"
+
+[dependencies]
+lapis-terminal-service = { path = "../lapis-terminal-service" }
+rex-client = { git = "https://github.com/lapismd/rex-client", rev = "ea2bccd32965d9c4287a201fdc82afe78bc4278c" }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[dev-dependencies]
+rex-client = { git = "https://github.com/lapismd/rex-client", rev = "ea2bccd32965d9c4287a201fdc82afe78bc4278c", features = ["testkit"] }
+serde_json = "1"

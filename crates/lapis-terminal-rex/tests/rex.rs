@@ -89,7 +89,7 @@ fn fixture(stream: FakeStreamScript) -> Fixture {
         FakeReply::Ok(match method {
             "server.status" => json!({"pid": 1, "instance_id": "i", "host_id": "host:a",
                                       "session_count": 1, "api_revision": 18, "api_min_revision": 7}),
-            "session.list" => json!({"sessions": [{"session_id": SESSION, "label": "work"}]}),
+            "session.attach_all" => json!({"sessions": [{"session_id": SESSION, "label": "work"}]}),
             "session.attach" => json!({"client_id": "client:fake", "view": view(revision, two)}),
             "session.view" => view(revision, two),
             "session.new_split" => json!({"anchor_id": payload["anchor_id"], "block_ids": ["block:2"], "revision": revision + 1}),
@@ -424,6 +424,16 @@ fn list_and_create_sessions() {
     let f = fixture(script(b"", FakeStreamEnd::Hold, None));
     let sessions = f.provider.list_sessions().unwrap();
     assert_eq!(sessions.len(), 1);
+    let listed = methods(&f.rex);
+    let scope = listed
+        .iter()
+        .find(|(method, _)| method == "session.attach_all")
+        .expect("listing reaches sessions through session.attach_all");
+    assert_eq!(scope.1["event_scope"], "session");
+    assert!(
+        !listed.iter().any(|(method, _)| method == "session.attach"),
+        "listing joins no session"
+    );
     assert_eq!(sessions[0].window_count, 1);
     let json = serde_json::to_value(&sessions[0]).unwrap();
     assert_eq!(

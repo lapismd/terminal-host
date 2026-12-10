@@ -223,7 +223,10 @@ impl RexProvider {
     pub fn list_sessions(&self) -> io::Result<Vec<MuxSessionSummary>> {
         let control = self.control()?;
         self.run(async move {
-            let sessions = control.session_list().await.map_err(failure)?;
+            // Rex rejects session.view and session.list_clients on sessions this
+            // connection has not attached; attach_all reaches every session
+            // without joining it, so other clients see no new client.
+            let sessions = control.session_attach_all().await.map_err(failure)?;
             let mut summaries = Vec::with_capacity(sessions.len());
             for session in sessions {
                 let window_count = match control.session_view(&session.session_id).await {

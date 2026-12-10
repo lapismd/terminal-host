@@ -8,11 +8,11 @@ description = "Mirrors Rex terminal multiplexer sessions into a provider-neutral
 
 [dependencies]
 lapis-terminal-service = { path = "../lapis-terminal-service" }
-rex-client = { git = "https://github.com/lapismd/rex-client", rev = "b3f9d08513e6a7403c70cc656259697cb6ade6f9" }
+rex-client = { git = "https://github.com/lapismd/rex-client", rev = "191a8c024607deaa09a1929bac1c7b5cb31d24e7" }
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 
 [dev-dependencies]
-rex-client = { git = "https://github.com/lapismd/rex-client", rev = "b3f9d08513e6a7403c70cc656259697cb6ade6f9", features = ["testkit"] }
+rex-client = { git = "https://github.com/lapismd/rex-client", rev = "191a8c024607deaa09a1929bac1c7b5cb31d24e7", features = ["testkit"] }
 serde_json = "1"

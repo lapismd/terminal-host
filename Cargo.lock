@@ -229,6 +229,7 @@ name = "lapis-terminal-rex"
 version = "0.1.0"
 dependencies = [
  "lapis-terminal-service",
+ "libc",
  "rex-client",
  "serde",
  "serde_json",
@@ -404,7 +405,7 @@ dependencies = [
 [[package]]
 name = "rex-client"
 version = "0.1.0"
-source = "git+https://github.com/lapismd/rex-client?rev=f202a79afaea69ac362a12de1dc0e68cdc691237#f202a79afaea69ac362a12de1dc0e68cdc691237"
+source = "git+https://github.com/lapismd/rex-client?rev=ff4062589fa95da3497fb38c1f2fe3cab56a3a3f#ff4062589fa95da3497fb38c1f2fe3cab56a3a3f"
 dependencies = [
  "base64",
  "futures-util",

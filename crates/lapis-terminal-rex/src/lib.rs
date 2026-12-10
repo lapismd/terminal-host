@@ -1,5 +1,6 @@
-//! Mirrors sessions from a local Rex Server into the provider-neutral mux
-//! model the Lapis terminal plugin renders. Admission belongs to hosts.
+//! Mirrors sessions from a Rex Server into the provider-neutral mux model the
+//! Lapis terminal plugin renders. The server is local, or on another machine
+//! behind the local end of an SSH forward. Admission belongs to hosts.
 //!
 //! The API is synchronous, like `PtyService`: calls run on a provider-owned
 //! Tokio runtime and the caller's thread waits for the result. Call it from
@@ -15,7 +16,7 @@ pub use model::{
     MuxPaneKind, MuxRect, MuxSessionSummary, MuxSessionView, MuxSize, MuxSplitSide, MuxWindow,
     PROVIDER,
 };
-pub use rex_client::{ClientInfo, RexTransport, UnixTransport};
+pub use rex_client::{ClientInfo, RexTransport, SocketPolicy, UnixTransport};
 
 use events::EventLog;
 use model::{PaneContext, map_view};
@@ -165,6 +166,28 @@ impl RexProvider {
             Arc::new(UnixTransport::new(socket)),
             ClientInfo::app("Lapis", env!("CARGO_PKG_VERSION")),
         )
+    }
+
+    /// Connects to a Rex Server on another machine through the local end of
+    /// an SSH forward (`ssh -L socket:remote.sock`). The socket and its
+    /// directory must be private to this process's effective user; that is
+    /// checked before every connect, reconnects included (TH-REX-001).
+    pub fn connect_forwarded(socket: &Path) -> io::Result<Self> {
+        if !socket.is_absolute() {
+            return Err(invalid("Rex socket path must be absolute"));
+        }
+        // SAFETY: geteuid has no preconditions and cannot fail.
+        let uid = unsafe { libc::geteuid() };
+        Self::with_transport(
+            Arc::new(UnixTransport::new(socket).with_policy(SocketPolicy::OwnedBy(uid))),
+            ClientInfo::app("Lapis", env!("CARGO_PKG_VERSION")),
+        )
+    }
+
+    /// The `host_id` the connected Rex Server reported, if any. Blocks on
+    /// another host are remote relative to it (TH-REX-004).
+    pub fn host_id(&self) -> Option<String> {
+        lock(&self.inner.state).host_id.clone()
     }
 
     /// Connects through any transport; tests use `rex-client`'s fake server.
@@ -929,8 +952,33 @@ impl Inner {
             };
             match self.open_control(token).await {
                 Ok((control, events)) => {
+                    // A forward can come back pointing at another machine;
+                    // its sessions are not ours to re-attach (TH-REX-016).
+                    let host_id = match control.server_status().await {
+                        Ok(status) => status.host_id,
+                        Err(_) => {
+                            control.close().await;
+                            tokio::time::sleep(delay).await;
+                            delay = (delay * 2).min(MAX_BACKOFF);
+                            continue;
+                        }
+                    };
+                    let moved = {
+                        let mut state = lock(&self.state);
+                        let moved = state.host_id != host_id;
+                        state.host_id = host_id;
+                        moved
+                    };
                     let resumed = control.info().resumed;
                     let control = self.install(control);
+                    if moved {
+                        let sessions: Vec<String> =
+                            lock(&self.state).sessions.keys().cloned().collect();
+                        for session_id in sessions {
+                            self.forget(&session_id, true);
+                        }
+                        return Some(events);
+                    }
                     let sessions: Vec<String> =
                         lock(&self.state).sessions.keys().cloned().collect();
                     for session_id in sessions {

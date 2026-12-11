@@ -1286,11 +1286,27 @@ impl Inner {
         }
     }
 
-    /// Replaces the snapshot with a reset and the formatted screen.
+    /// Replaces the snapshot with a reset and the formatted screen, and
+    /// records the block's current grid, which resize messages report only
+    /// when it changes.
     async fn seed(&self, pane: &Pane) {
         let Ok(control) = self.control() else {
             return;
         };
+        if let Ok(size) = control
+            .terminal_size(&pane.session_id, &pane.block_id)
+            .await
+            && size.columns > 0
+            && size.rows > 0
+        {
+            self.size_changed(
+                pane,
+                MuxSize {
+                    cols: size.columns,
+                    rows: size.rows,
+                },
+            );
+        }
         if let Ok(screen) = control
             .terminal_format_vt(&pane.session_id, &pane.block_id)
             .await

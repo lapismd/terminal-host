@@ -99,6 +99,7 @@ fn fixture(stream: FakeStreamScript) -> Fixture {
                 json!({"ticket": text, "expires_in_ms": 60000})
             }
             "com.superlogical.terminal.format" => json!({"content": "SCREEN"}),
+            "com.superlogical.terminal.size" => json!({"columns": 172, "rows": 23, "owner": "client:app"}),
             "block.close" => json!({"block_id": payload["block_id"], "revision": revision + 1}),
             "session.new_window" => json!({"window_id": "window:new", "block_ids": ["block:3"], "revision": revision + 1}),
             "session.create" => json!({"session_id": "session:new", "initial_windows": [{"window_id": "window:n", "block_ids": ["block:n"], "revision": 1}]}),
@@ -150,6 +151,16 @@ fn read_all(provider: &RexProvider, stream: uuid::Uuid, want: usize) -> Vec<u8> 
         bytes.extend(output.bytes);
     }
     bytes
+}
+
+/// Waits until block:1 has published its seeded grid, so a test's event
+/// cursor starts after that event.
+fn seeded(provider: &RexProvider) {
+    eventually("the seeded grid", || {
+        provider.view(SESSION).unwrap().panes["block:1"]
+            .size
+            .is_some()
+    });
 }
 
 fn methods(rex: &FakeRex) -> Vec<(String, Value)> {
@@ -217,6 +228,27 @@ fn pane_output_is_seeded_with_the_formatted_screen() {
 }
 
 #[test]
+fn a_pane_learns_its_grid_when_its_stream_opens() {
+    let f = fixture(script(b"live", FakeStreamEnd::Hold, None));
+    // The owner sized the block before this client attached, so no resize
+    // message will report it.
+    f.provider.attach(SESSION).unwrap();
+    eventually("the block's grid", || {
+        f.provider.view(SESSION).unwrap().panes["block:1"].size
+            == Some(MuxSize {
+                cols: 172,
+                rows: 23,
+            })
+    });
+    let size = methods(&f.rex)
+        .into_iter()
+        .find(|(method, _)| method == "com.superlogical.terminal.size")
+        .unwrap()
+        .1;
+    assert_eq!(size["block_id"], "block:1");
+}
+
+#[test]
 fn a_closed_block_completes_its_pane() {
     let f = fixture(script(
         b"bye",
@@ -269,6 +301,8 @@ fn writes_stay_in_order_and_must_be_utf8() {
 fn a_newer_view_publishes_an_event_and_streams_new_panes() {
     let f = fixture(script(b"", FakeStreamEnd::Hold, None));
     f.provider.attach(SESSION).unwrap();
+    // Seeding the pane's grid publishes its own event; start after it.
+    seeded(&f.provider);
     let cursor = f.provider.events(0, Duration::ZERO).cursor;
     *f.revision.lock().unwrap() = (5, true);
     f.rex
@@ -287,8 +321,9 @@ fn a_newer_view_publishes_an_event_and_streams_new_panes() {
     assert_eq!(root["direction"], "column");
     assert_eq!(root["ratio"], 0.25);
     assert_eq!(root["before"]["paneId"], "block:1");
-    // An older revision is ignored.
-    let cursor = events.cursor;
+    // An older revision is ignored. Start after every event so far, including
+    // the grid block:2 seeded before its screen above.
+    let cursor = f.provider.events(events.cursor, Duration::ZERO).cursor;
     f.rex
         .emit_session_event(SESSION, "session_view_changed", json!({"revision": 4}));
     assert!(
@@ -409,6 +444,7 @@ fn detach_releases_blocks_without_closing_them() {
 fn a_control_drop_reconnects_and_resyncs() {
     let f = fixture(script(b"", FakeStreamEnd::Hold, None));
     f.provider.attach(SESSION).unwrap();
+    seeded(&f.provider);
     let cursor = f.provider.events(0, Duration::ZERO).cursor;
     f.rex.drop_controls();
     eventually("a second hello", || f.rex.hellos().len() >= 2);
@@ -427,6 +463,7 @@ fn a_destroyed_session_publishes_a_closed_event() {
     let f = fixture(script(b"", FakeStreamEnd::Hold, None));
     let view = f.provider.attach(SESSION).unwrap();
     let stream = view.panes["block:1"].stream_id.unwrap();
+    seeded(&f.provider);
     let cursor = f.provider.events(0, Duration::ZERO).cursor;
     f.rex
         .emit_session_event(SESSION, "session_destroyed", json!({}));

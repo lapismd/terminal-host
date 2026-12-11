@@ -32,7 +32,7 @@ use rex_client::{
     view::{LayerKind, Rect},
 };
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     future::Future,
     io,
     path::Path,
@@ -121,6 +121,9 @@ struct Mirror {
     /// Block ID to stream ID for streamed panes.
     streams: HashMap<String, Uuid>,
     sizes: HashMap<String, MuxSize>,
+    /// Terminal blocks whose data stream Rex reported unavailable (close
+    /// 1008). They keep no stream until they leave the view (TH-REX-004).
+    unavailable: HashSet<String>,
 }
 
 #[derive(Default)]
@@ -975,6 +978,7 @@ impl Inner {
                 Mirror {
                     view: attached.view.clone(),
                     streams: HashMap::new(),
+                    unavailable: HashSet::new(),
                     sizes: HashMap::new(),
                 },
             );
@@ -1040,8 +1044,9 @@ impl Inner {
         });
     }
 
-    /// Opens streams for new local terminal blocks and stops streams whose
-    /// block left the view. Returns the newly streamed block IDs.
+    /// Opens streams for new terminal blocks, local or remote, and stops
+    /// streams whose block left the view. Returns the newly streamed block
+    /// IDs.
     fn sync_panes(
         self: &Arc<Self>,
         session_id: &str,
@@ -1049,29 +1054,25 @@ impl Inner {
     ) -> Vec<String> {
         let mut state = lock(&self.state);
         let State {
-            sessions,
-            panes,
-            host_id,
-            client_id,
-            ..
+            sessions, panes, ..
         } = &mut *state;
         let Some(mirror) = sessions.get_mut(session_id) else {
             return Vec::new();
         };
-        let (no_streams, no_sizes) = (HashMap::new(), HashMap::new());
-        let context = PaneContext {
-            client_id: client_id.as_deref(),
-            host_id: host_id.as_deref(),
-            streams: &no_streams,
-            sizes: &no_sizes,
-        };
-        let wanted: Vec<String> = mirror
+        let terminals: Vec<String> = mirror
             .view
             .windows
             .iter()
             .flat_map(|window| window.blocks())
-            .filter(|block| block.is_terminal() && !context.is_remote(block))
+            .filter(|block| block.is_terminal())
             .map(|block| block.block_id.clone())
+            .collect();
+        mirror
+            .unavailable
+            .retain(|block_id| terminals.contains(block_id));
+        let wanted: Vec<String> = terminals
+            .into_iter()
+            .filter(|block_id| !mirror.unavailable.contains(block_id))
             .collect();
         mirror.streams.retain(|block_id, stream_id| {
             let keep = wanted.contains(block_id);
@@ -1125,6 +1126,30 @@ impl Inner {
             self.publish(session_id, mirror.view.revision, true);
         }
         blocks
+    }
+
+    /// Rex has no data source for this block's terminal: stop streaming it
+    /// and publish the pane without a stream, so the plugin shows its
+    /// placeholder (TH-REX-004).
+    fn stream_unavailable(&self, pane: &Pane) {
+        let revision = {
+            let mut state = lock(&self.state);
+            let State {
+                sessions, panes, ..
+            } = &mut *state;
+            let Some(mirror) = sessions.get_mut(&pane.session_id) else {
+                return;
+            };
+            mirror.unavailable.insert(pane.block_id.clone());
+            mirror.sizes.remove(&pane.block_id);
+            if let Some(stream_id) = mirror.streams.remove(&pane.block_id)
+                && let Some(removed) = panes.remove(&stream_id)
+            {
+                removed.stop();
+            }
+            mirror.view.revision
+        };
+        self.publish(&pane.session_id, revision, false);
     }
 
     fn size_changed(&self, pane: &Pane, size: MuxSize) {
@@ -1195,6 +1220,10 @@ impl Inner {
                         }
                     }
                     Err(StreamEnd::BlockClosed | StreamEnd::Ended) => break 'connect,
+                    Err(StreamEnd::Unavailable { .. }) => {
+                        self.stream_unavailable(&pane);
+                        return;
+                    }
                     Err(end) if end.resumable() => {
                         if !resume(&mut stream, &mut stop).await {
                             continue 'connect;

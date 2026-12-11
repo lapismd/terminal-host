@@ -22,7 +22,7 @@
 | TH-REX-001  | Implemented | `RexProvider::connect` requires an absolute socket path; the crate calls no listener or server-administration method                                                           |
 | TH-REX-002  | Implemented | `RexProvider::run` serves the synchronous API on a provider-owned runtime; `attach` enforces the eight-session limit                                                           |
 | TH-REX-003  | Implemented | `tests/rex.rs` `attach_maps_the_view_and_claims_in_request_mode` and `a_newer_view_publishes_an_event_and_streams_new_panes`                                                   |
-| TH-REX-004  | Implemented | `tests/rex.rs` attach and newer-view cases check pane IDs, stream IDs, unsupported kind and `self`/`other` ownership                                                           |
+| TH-REX-004  | Implemented | `tests/rex.rs` attach and newer-view cases check pane IDs, stream IDs, unsupported kind and `self`/`other` ownership; `tests/rex_remote.rs` streams and writes to a remote terminal block and drops the stream of a block with no data source until it leaves the view |
 | TH-REX-005  | Implemented | `tests/rex.rs` `attach_maps_the_view_and_claims_in_request_mode` and `detach_releases_blocks_without_closing_them`                                                             |
 | TH-REX-006  | Implemented | `tests/rex.rs` `a_newer_view_publishes_an_event_and_streams_new_panes` covers refresh, new streams and ignoring older revisions                                                |
 | TH-REX-007  | Implemented | `tests/rex.rs` `pane_output_is_seeded_with_the_formatted_screen`; `replay.rs` unit tests cover bounds, truncation and completion                                               |

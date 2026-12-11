@@ -153,6 +153,8 @@ pub struct MuxPane {
     pub stream_id: Option<Uuid>,
     pub label: String,
     pub kind: MuxPaneKind,
+    /// The block runs on another host: its files are not the server's. It
+    /// still streams through the server (TH-REX-004).
     pub remote: bool,
     pub ownership: MuxOwnership,
     pub size: Option<MuxSize>,

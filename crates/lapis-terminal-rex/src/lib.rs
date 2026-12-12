@@ -473,6 +473,47 @@ impl RexProvider {
         })
     }
 
+    /// Move a window before an anchor or to the end. Both sessions must be mirrored.
+    pub fn move_window(
+        &self,
+        session_id: &str,
+        window_id: &str,
+        destination: &str,
+        before: Option<&str>,
+    ) -> io::Result<()> {
+        let control = self.mirrored(session_id)?;
+        self.mirrored(destination)?;
+        let inner = self.inner.clone();
+        let source = session_id.to_owned();
+        let destination = destination.to_owned();
+        let window = window_id.to_owned();
+        let before = before.map(str::to_owned);
+        self.run(async move {
+            if source == destination {
+                control
+                    .session_move_window(&source, &window, before.as_deref())
+                    .await
+                    .map_err(failure)?;
+                inner.refresh(&source, false).await
+            } else {
+                control
+                    .session_transfer_window(
+                        &source,
+                        &window,
+                        &destination,
+                        before.as_deref(),
+                        true,
+                    )
+                    .await
+                    .map_err(failure)?;
+                // Both mirrors must refresh even if a client detached one meanwhile.
+                let source_refresh = inner.refresh(&source, false).await;
+                let destination_refresh = inner.refresh(&destination, false).await;
+                source_refresh.and(destination_refresh)
+            }
+        })
+    }
+
     /// Splits a pane with a new shell and returns the new pane's ID.
     pub fn split(
         &self,

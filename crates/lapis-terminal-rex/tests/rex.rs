@@ -777,3 +777,51 @@ fn one_read_waits_on_many_panes() {
     let many: Vec<_> = (0..65).map(|_| (uuid::Uuid::new_v4(), 0)).collect();
     assert!(f.provider.read_streams(&many, Duration::ZERO).is_err());
 }
+
+#[test]
+fn transfer_reconciles_both_mirrors_and_reopens_the_pane_stream() {
+    let f = fixture(script(b"", FakeStreamEnd::Hold, None));
+    let mut moved = false;
+    f.rex.on_request(move |method, args| {
+        let session = args["session_id"].as_str().unwrap_or("");
+        let mut snapshot = view(if moved { 4 } else { 3 }, false);
+        snapshot["session_id"] = json!(session);
+        if (session == SESSION) == moved {
+            snapshot["windows"] = json!([]);
+            snapshot["active_window_id"] = Value::Null;
+        }
+        FakeReply::Ok(match method {
+            "session.attach" => json!({"client_id":"client:fake","view":snapshot}),
+            "session.view" => snapshot,
+            "session.move_window" => json!({"revision":3}),
+            "session.transfer_window" => {
+                assert_eq!(args["to_session_id"], "session:dest");
+                assert_eq!(args["window_id"], "window:w");
+                moved = true;
+                json!({"revision":4,"to_revision":4})
+            }
+            "data.connect" => json!({"ticket":ticket_for("block:1").0,"expires_in_ms":60000}),
+            "session.own_block" => json!({"blocks":[]}),
+            _ => json!({}),
+        })
+    });
+    let source = f.provider.attach(SESSION).unwrap();
+    let old = source.panes["block:1"].stream_id.unwrap();
+    f.provider
+        .move_window(SESSION, "window:w", SESSION, None)
+        .unwrap();
+    assert!(
+        f.provider
+            .move_window(SESSION, "window:w", "session:dest", None)
+            .is_err()
+    );
+    f.provider.attach("session:dest").unwrap();
+    f.provider
+        .move_window(SESSION, "window:w", "session:dest", None)
+        .unwrap();
+    assert!(f.provider.view(SESSION).unwrap().windows.is_empty());
+    let dest = f.provider.view("session:dest").unwrap();
+    assert_eq!(dest.windows[0].window_id, "window:w");
+    assert_ne!(dest.panes["block:1"].stream_id.unwrap(), old);
+    assert!(f.provider.read(old, 0, Duration::ZERO).is_err());
+}

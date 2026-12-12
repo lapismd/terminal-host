@@ -1,4 +1,5 @@
 //! A bounded cursor log of mux view events (TH-REX-012).
+use crate::program::MuxPaneProgram;
 use serde::Serialize;
 use std::{
     collections::VecDeque,
@@ -8,7 +9,9 @@ use std::{
 
 pub const MAX_EVENTS: usize = 256;
 
-/// Tells the plugin a session's view changed or ended.
+/// Tells the plugin a session's view changed or ended, or, with `pane_id`
+/// and `program`, that one terminal's program changed (TH-REX-019). A
+/// program event carries the whole new snapshot and needs no view refetch.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MuxEvent {
@@ -16,6 +19,10 @@ pub struct MuxEvent {
     pub revision: u64,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub closed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pane_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program: Option<Box<MuxPaneProgram>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -94,6 +101,8 @@ mod tests {
             session_id: "session:s".into(),
             revision,
             closed: false,
+            pane_id: None,
+            program: None,
         }
     }
 

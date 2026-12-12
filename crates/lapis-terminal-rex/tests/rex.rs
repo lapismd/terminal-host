@@ -825,3 +825,17 @@ fn transfer_reconciles_both_mirrors_and_reopens_the_pane_stream() {
     assert_ne!(dest.panes["block:1"].stream_id.unwrap(), old);
     assert!(f.provider.read(old, 0, Duration::ZERO).is_err());
 }
+
+#[test]
+fn window_move_capability_follows_the_control_revision() {
+    let f = fixture(script(b"", FakeStreamEnd::Hold, None));
+    assert!(f.provider.supports_window_moves());
+    f.rex.set_welcome(rex_client::testkit::FakeWelcome {
+        api_revision: 18,
+        ..Default::default()
+    });
+    f.rex.drop_controls();
+    eventually("revision 18 welcome", || {
+        f.rex.hellos().len() >= 2 && !f.provider.supports_window_moves()
+    });
+}

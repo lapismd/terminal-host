@@ -36,6 +36,14 @@ impl Session {
             .openpty(size(cols, rows)?)
             .map_err(io::Error::other)?;
         let mut command = CommandBuilder::new(&shell.program);
+        if let crate::EnvInherit::Only(names) = &shell.inherit {
+            command.env_clear();
+            for name in names {
+                if let Some(value) = std::env::var_os(name) {
+                    command.env(name, value);
+                }
+            }
+        }
         for arg in &shell.args {
             command.arg(arg);
         }

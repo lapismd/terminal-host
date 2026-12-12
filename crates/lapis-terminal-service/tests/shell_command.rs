@@ -1,4 +1,4 @@
-use lapis_terminal_service::{PtyService, ShellCommand};
+use lapis_terminal_service::{EnvInherit, PtyService, ShellCommand};
 use std::{
     path::Path,
     time::{Duration, Instant},
@@ -113,4 +113,37 @@ fn a_per_session_command_requires_an_absolute_program_and_the_admitted_cwd() {
     assert!(service.create_with(None, 80, 24, &relative).is_err());
     let absolute = ShellCommand::login_interactive(Path::new("/bin/sh"));
     assert!(service.create_with(Some(".."), 80, 24, &absolute).is_err());
+}
+
+#[test]
+fn an_inherit_allowlist_keeps_other_host_variables_out_of_the_shell() {
+    // Set once for this test binary; no other test reads these names.
+    unsafe {
+        std::env::set_var("LAPIS_TEST_HOST_SECRET", "leaked-secret");
+        std::env::set_var("LAPIS_TEST_ALLOWED", "kept-value");
+    }
+    let root = tempfile::tempdir().unwrap();
+    let service = PtyService::new(root.path(), Path::new("/bin/bash")).unwrap();
+    let mut command = ShellCommand::login_interactive(Path::new("/bin/sh"));
+    command.args = [
+        "-c",
+        "printf 'SECRET:%s ALLOWED:%s HOST:%s TERM:%s\\n' \"${LAPIS_TEST_HOST_SECRET:-unset}\" \"${LAPIS_TEST_ALLOWED:-unset}\" \"${HOST_SET:-unset}\" \"$TERM\"",
+    ]
+    .map(Into::into)
+    .into();
+    command.env.push(("HOST_SET".into(), "explicit".into()));
+    command.inherit = EnvInherit::Only(vec![
+        "LAPIS_TEST_ALLOWED".into(),
+        "LAPIS_TEST_MISSING".into(),
+    ]);
+    let id = service.create_with(None, 80, 24, &command).unwrap();
+    let (output, _) = collect(&service, id);
+    assert!(
+        output.contains("SECRET:unset ALLOWED:kept-value HOST:explicit TERM:xterm-256color\r\n"),
+        "{output}"
+    );
+
+    command.inherit = EnvInherit::All;
+    let id = service.create_with(None, 80, 24, &command).unwrap();
+    assert!(collect(&service, id).0.contains("SECRET:leaked-secret"));
 }

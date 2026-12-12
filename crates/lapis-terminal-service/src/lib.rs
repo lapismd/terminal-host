@@ -2,7 +2,7 @@
 mod command;
 mod output;
 mod session;
-pub use command::ShellCommand;
+pub use command::{EnvInherit, ShellCommand};
 pub use output::Output;
 use session::Session;
 use std::os::unix::fs::MetadataExt;

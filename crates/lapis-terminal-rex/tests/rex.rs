@@ -483,13 +483,17 @@ fn list_and_create_sessions() {
         .iter()
         .find(|(method, _)| method == "session.attach_all")
         .expect("listing reaches sessions through session.attach_all");
-    assert_eq!(scope.1["event_scope"], "session");
+    // Every session's block events, for program status (TH-REX-017).
+    assert_eq!(scope.1["event_scope"], "all");
     assert!(
         !listed.iter().any(|(method, _)| method == "session.attach"),
         "listing joins no session"
     );
     assert_eq!(sessions[0].window_count, 1);
-    let json = serde_json::to_value(&sessions[0]).unwrap();
+    let mut json = serde_json::to_value(&sessions[0]).unwrap();
+    // The terminal's program was read for session navigation (TH-REX-020).
+    let programs = json.as_object_mut().unwrap().remove("programs").unwrap();
+    assert_eq!(programs["block:1"]["processKnown"], true);
     assert_eq!(
         json,
         json!({"sessionId": SESSION, "label": "work", "windowCount": 1, "attachedClients": 2})

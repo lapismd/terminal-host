@@ -1,5 +1,6 @@
 //! The provider-neutral mux model the terminal plugin renders (LPT-019),
 //! and its mapping from a Rex session view (TH-REX-003, TH-REX-004).
+use crate::program::{MuxPaneProgram, Programs};
 use rex_client::view::{BlockInfo, Direction, LayerKind, LayoutNode, Rect, SessionView};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
@@ -158,6 +159,10 @@ pub struct MuxPane {
     pub remote: bool,
     pub ownership: MuxOwnership,
     pub size: Option<MuxSize>,
+    /// What runs in the terminal and what it reports, once known
+    /// (TH-REX-017).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program: Option<MuxPaneProgram>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -180,6 +185,10 @@ pub struct MuxSessionSummary {
     pub window_count: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attached_clients: Option<usize>,
+    /// Programs of the session's terminals, by pane ID, for session
+    /// navigation without attaching (TH-REX-020).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub programs: BTreeMap<String, MuxPaneProgram>,
 }
 
 /// Options for a new session (TH-REX-014).
@@ -197,6 +206,7 @@ pub(crate) struct PaneContext<'a> {
     pub host_id: Option<&'a str>,
     pub streams: &'a HashMap<String, Uuid>,
     pub sizes: &'a HashMap<String, MuxSize>,
+    pub programs: &'a Programs,
 }
 
 impl PaneContext<'_> {
@@ -230,6 +240,9 @@ impl PaneContext<'_> {
             remote: self.is_remote(block),
             ownership: self.ownership(block),
             size: self.sizes.get(&block.block_id).copied(),
+            program: terminal
+                .then(|| self.programs.get(&block.block_id))
+                .flatten(),
         }
     }
 }

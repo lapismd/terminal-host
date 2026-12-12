@@ -7,6 +7,7 @@
 //! blocking code (for example `spawn_blocking`), not from an async task.
 mod events;
 mod model;
+mod program;
 mod replay;
 
 pub use events::{MuxEvent, MuxEvents};
@@ -16,18 +17,23 @@ pub use model::{
     MuxPaneKind, MuxRect, MuxSessionSummary, MuxSessionView, MuxSize, MuxSplitSide, MuxWindow,
     PROVIDER,
 };
+pub use program::{
+    MuxBlockedKind, MuxExit, MuxPaneProgram, MuxProcess, MuxProcessOwner, MuxProgramState,
+    MuxStatusRecord,
+};
 pub use rex_client::{ClientInfo, RexTransport, SocketPolicy, UnixTransport};
 
 use events::EventLog;
 use model::{PaneContext, map_view};
+use program::{Hydration, Programs};
 use replay::{Replay, Signal};
 use rex_client::{
     ControlConnection, ControlEvent, ControlOptions, ErrorCode, ReconnectToken, RexError,
     SessionView, StreamEnd, StreamEvent, TerminalStream,
     apc::RexMessage,
     methods::{
-        CreateSession, InitialWindow, LayerState, LayoutSpec, MoveBlock, NewSplit, NewWindow,
-        OwnMode, ResizePane, Side, SplitDirection,
+        CreateSession, EventScope, InitialWindow, LayerState, LayoutSpec, MoveBlock, NewSplit,
+        NewWindow, OwnMode, ResizePane, Side, SplitDirection,
     },
     ordered::OrderedWriter,
     view::{LayerKind, Rect},
@@ -43,7 +49,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use tokio::sync::{mpsc::UnboundedReceiver, watch};
+use tokio::sync::{Semaphore, mpsc::UnboundedReceiver, watch};
 use uuid::Uuid;
 
 const MAX_SESSIONS: usize = 8;
@@ -51,6 +57,8 @@ const MAX_WRITE: usize = 64 * 1024;
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 const RESUME_WINDOW: Duration = Duration::from_secs(60);
 const MAX_BACKOFF: Duration = Duration::from_secs(5);
+/// Terminals whose program is read at once while hydrating (TH-REX-018).
+const HYDRATE_CONCURRENCY: usize = 4;
 /// Where a floated pane goes when the host gives no bounds (TH-REX-013).
 const DEFAULT_FLOAT: MuxRect = MuxRect {
     x: 0.15,
@@ -145,6 +153,31 @@ struct Inner {
     /// Wakes multi-pane output readers (TH-REX-015).
     output: Arc<Signal>,
     closed: AtomicBool,
+    /// What runs in each terminal (TH-REX-017). Lock after `state`, never
+    /// before it.
+    programs: Mutex<Programs>,
+    /// Which program methods this server has; reset on reconnect.
+    supports: Mutex<Supports>,
+    hydrating: Arc<Semaphore>,
+}
+
+/// Program methods the connected server answered without
+/// `MethodNotFound`. An older Rex is asked once per connection.
+#[derive(Clone, Copy)]
+struct Supports {
+    process: bool,
+    status: bool,
+    title: bool,
+}
+
+impl Default for Supports {
+    fn default() -> Self {
+        Self {
+            process: true,
+            status: true,
+            title: true,
+        }
+    }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -208,6 +241,9 @@ impl RexProvider {
             events: EventLog::default(),
             output: Arc::new(Signal::default()),
             closed: AtomicBool::new(false),
+            programs: Mutex::new(Programs::default()),
+            supports: Mutex::new(Supports::default()),
+            hydrating: Arc::new(Semaphore::new(HYDRATE_CONCURRENCY)),
         });
         let provider = Self {
             inner: inner.clone(),
@@ -217,7 +253,8 @@ impl RexProvider {
             let (control, events) = inner.open_control(None).await.map_err(failure)?;
             let host_id = control.server_status().await.map_err(failure)?.host_id;
             lock(&inner.state).host_id = host_id;
-            inner.install(control);
+            let control = inner.install(control);
+            follow_all(&control).await;
             tokio::spawn(inner.drive(events));
             Ok(())
         })?;
@@ -256,16 +293,31 @@ impl RexProvider {
 
     pub fn list_sessions(&self) -> io::Result<Vec<MuxSessionSummary>> {
         let control = self.control()?;
+        let inner = self.inner.clone();
         self.run(async move {
             // Rex rejects session.view and session.list_clients on sessions this
             // connection has not attached; attach_all reaches every session
             // without joining it, so other clients see no new client.
-            let sessions = control.session_attach_all().await.map_err(failure)?;
+            let sessions = control
+                .session_attach_all_scoped(EventScope::All)
+                .await
+                .map_err(failure)?;
             let mut summaries = Vec::with_capacity(sessions.len());
             for session in sessions {
-                let window_count = match control.session_view(&session.session_id).await {
-                    Ok(view) => view.value.windows.len(),
-                    Err(_) => 0,
+                let (window_count, terminals) =
+                    match control.session_view(&session.session_id).await {
+                        Ok(view) => (view.value.windows.len(), terminal_blocks(&view.value)),
+                        Err(_) => (0, Vec::new()),
+                    };
+                // Status for session navigation without attaching
+                // (TH-REX-020); each block is read once, then events keep it.
+                inner.hydrate(&session.session_id, terminals.clone()).await;
+                let programs = {
+                    let programs = lock(&inner.programs);
+                    terminals
+                        .iter()
+                        .filter_map(|block_id| Some((block_id.clone(), programs.get(block_id)?)))
+                        .collect()
                 };
                 let attached_clients = control
                     .session_list_clients(&session.session_id)
@@ -277,6 +329,7 @@ impl RexProvider {
                     label: session.label,
                     window_count,
                     attached_clients,
+                    programs,
                 });
             }
             Ok(summaries)
@@ -335,6 +388,7 @@ impl RexProvider {
                 label: label.unwrap_or_else(|| created.session_id.clone()),
                 window_count: windows.len().max(1),
                 attached_clients: Some(0),
+                programs: Default::default(),
                 session_id: created.session_id,
             })
         })
@@ -863,6 +917,7 @@ impl Inner {
         let mirror = state.sessions.get(session_id).ok_or_else(|| {
             io::Error::new(io::ErrorKind::NotFound, "Rex session is not attached")
         })?;
+        let programs = lock(&self.programs);
         Ok(map_view(
             &mirror.view,
             &PaneContext {
@@ -870,6 +925,7 @@ impl Inner {
                 host_id: state.host_id.as_deref(),
                 streams: &mirror.streams,
                 sizes: &mirror.sizes,
+                programs: &programs,
             },
         ))
     }
@@ -904,12 +960,20 @@ impl Inner {
         loop {
             while let Some(event) = events.recv().await {
                 match event {
-                    ControlEvent::Event { payload, .. } => {
+                    ControlEvent::Event { seq, payload } => {
                         let Some((session_id, event)) = payload.session_event() else {
                             continue;
                         };
                         let session_id = session_id.to_owned();
-                        if let Some(revision) = event.view_revision() {
+                        if let Some(block) = event.block_event() {
+                            if let Some(terminal) = block.terminal_event() {
+                                self.program_event(&session_id, &block.block_id, seq, terminal);
+                            }
+                        } else if event.kind == "block_closed" {
+                            if let Some(block_id) = event.field("block_id") {
+                                lock(&self.programs).remove_block(block_id);
+                            }
+                        } else if let Some(revision) = event.view_revision() {
                             let stale = lock(&self.state)
                                 .sessions
                                 .get(&session_id)
@@ -922,6 +986,7 @@ impl Inner {
                             "session_destroyed" | "session_closed"
                         ) {
                             self.forget(&session_id, true);
+                            lock(&self.programs).remove_session(&session_id);
                         }
                     }
                     ControlEvent::Closed(_) => break,
@@ -970,7 +1035,12 @@ impl Inner {
                         moved
                     };
                     let resumed = control.info().resumed;
+                    // A new connection restarts `seq`; read every program
+                    // again rather than trust older results (TH-REX-018).
+                    lock(&self.programs).reset_sequence();
+                    *lock(&self.supports) = Supports::default();
                     let control = self.install(control);
+                    follow_all(&control).await;
                     if moved {
                         let sessions: Vec<String> =
                             lock(&self.state).sessions.keys().cloned().collect();
@@ -989,6 +1059,11 @@ impl Inner {
                             continue;
                         }
                         let _ = self.refresh(&session_id, true).await;
+                        let terminals = self.mirrored_terminals(&session_id);
+                        tokio::spawn({
+                            let inner = self.clone();
+                            async move { inner.hydrate(&session_id, terminals).await }
+                        });
                     }
                     return Some(events);
                 }
@@ -1039,7 +1114,20 @@ impl Inner {
         }
         // Events that arrived before the mirror existed were ignored.
         let _ = self.refresh(session_id, false).await;
-        self.mapped(session_id)
+        // The view is taken before hydrating so its streams are the ones the
+        // attach opened; programs read meanwhile are added to it.
+        let mut view = self.mapped(session_id)?;
+        let terminals = self.mirrored_terminals(session_id);
+        self.hydrate(session_id, terminals).await;
+        let programs = lock(&self.programs);
+        for (pane_id, pane) in &mut view.panes {
+            if pane.program.is_some() || !matches!(pane.kind, MuxPaneKind::Terminal) {
+                continue;
+            }
+            pane.program = programs.get(pane_id);
+        }
+        drop(programs);
+        Ok(view)
     }
 
     async fn detach(self: &Arc<Self>, session_id: &str) -> io::Result<()> {
@@ -1081,6 +1169,18 @@ impl Inner {
                 .await;
         }
         self.publish(session_id, revision, false);
+        let fresh: Vec<String> = {
+            let programs = lock(&self.programs);
+            self.mirrored_terminals(session_id)
+                .into_iter()
+                .filter(|block_id| !programs.is_hydrated(block_id))
+                .collect()
+        };
+        if !fresh.is_empty() {
+            let inner = self.clone();
+            let session_id = session_id.to_owned();
+            tokio::spawn(async move { inner.hydrate(&session_id, fresh).await });
+        }
         Ok(())
     }
 
@@ -1089,7 +1189,123 @@ impl Inner {
             session_id: session_id.to_owned(),
             revision,
             closed,
+            pane_id: None,
+            program: None,
         });
+    }
+
+    /// Publishes one terminal's new program with the session's current
+    /// layout revision, or 0 for a session this provider does not mirror.
+    fn publish_program(&self, session_id: &str, block_id: &str, program: MuxPaneProgram) {
+        let revision = lock(&self.state)
+            .sessions
+            .get(session_id)
+            .map_or(0, |mirror| mirror.view.revision);
+        self.events.publish(MuxEvent {
+            session_id: session_id.to_owned(),
+            revision,
+            closed: false,
+            pane_id: Some(block_id.to_owned()),
+            program: Some(Box::new(program)),
+        });
+    }
+
+    fn program_event(
+        &self,
+        session_id: &str,
+        block_id: &str,
+        seq: u64,
+        event: rex_client::protocol::TerminalEvent,
+    ) {
+        let changed = lock(&self.programs).apply_event(session_id, block_id, seq, event);
+        if let Some(program) = changed {
+            self.publish_program(session_id, block_id, program);
+        }
+    }
+
+    /// Terminal blocks in a mirrored session's view.
+    fn mirrored_terminals(&self, session_id: &str) -> Vec<String> {
+        lock(&self.state)
+            .sessions
+            .get(session_id)
+            .map(|mirror| terminal_blocks(&mirror.view))
+            .unwrap_or_default()
+    }
+
+    /// Reads the process, status records and title of every block not yet
+    /// read on this connection, a few at a time (TH-REX-018). Results older
+    /// than an applied event are dropped by `Programs`.
+    async fn hydrate(self: &Arc<Self>, session_id: &str, blocks: Vec<String>) {
+        let Ok(control) = self.control() else {
+            return;
+        };
+        let mut tasks = tokio::task::JoinSet::new();
+        for block_id in blocks {
+            if lock(&self.programs).is_hydrated(&block_id) {
+                continue;
+            }
+            let inner = self.clone();
+            let control = control.clone();
+            let session_id = session_id.to_owned();
+            tasks.spawn(async move {
+                let Ok(_permit) = inner.hydrating.clone().acquire_owned().await else {
+                    return;
+                };
+                let hydration = inner.read_program(&control, &session_id, &block_id).await;
+                let changed =
+                    lock(&inner.programs).apply_hydration(&session_id, &block_id, hydration);
+                if let Some(program) = changed {
+                    inner.publish_program(&session_id, &block_id, program);
+                }
+            });
+        }
+        while tasks.join_next().await.is_some() {}
+    }
+
+    async fn read_program(
+        &self,
+        control: &ControlConnection,
+        session_id: &str,
+        block_id: &str,
+    ) -> Hydration {
+        let supports = *lock(&self.supports);
+        let (process, statuses, title) = tokio::join!(
+            async {
+                if supports.process {
+                    Some(control.terminal_process(session_id, block_id).await)
+                } else {
+                    None
+                }
+            },
+            async {
+                if supports.status {
+                    Some(control.terminal_program_status(session_id, block_id).await)
+                } else {
+                    None
+                }
+            },
+            async {
+                if supports.title {
+                    Some(control.terminal_title(session_id, block_id).await)
+                } else {
+                    None
+                }
+            },
+        );
+        let (no_process, no_status, no_title) =
+            (missing(&process), missing(&statuses), missing(&title));
+        if no_process || no_status || no_title {
+            let mut supports = lock(&self.supports);
+            supports.process &= !no_process;
+            supports.status &= !no_status;
+            supports.title &= !no_title;
+        }
+        Hydration {
+            status_unsupported: !supports.status || no_status,
+            process: ok(process),
+            statuses: ok(statuses),
+            title: ok(title),
+        }
     }
 
     /// Opens streams for new terminal blocks, local or remote, and stops
@@ -1335,6 +1551,39 @@ async fn resume(stream: &mut TerminalStream, stop: &mut watch::Receiver<bool>) -
         }
     }
     false
+}
+
+/// Follows every session's block events, so program status reaches the
+/// provider for terminals no renderer shows (TH-REX-017). A server that
+/// refuses the `all` scope keeps the session scope.
+async fn follow_all(control: &ControlConnection) {
+    if control
+        .session_attach_all_scoped(EventScope::All)
+        .await
+        .is_err()
+    {
+        let _ = control.session_attach_all().await;
+    }
+}
+
+/// Whether a program call failed because the server lacks the method.
+fn missing<T>(result: &Option<Result<T, RexError>>) -> bool {
+    matches!(result, Some(Err(RexError::Server(error))) if error.code == ErrorCode::MethodNotFound)
+}
+
+fn ok<T>(result: Option<Result<rex_client::Reply<T>, RexError>>) -> Option<(u64, T)> {
+    result
+        .and_then(Result::ok)
+        .map(|reply| (reply.seq, reply.value))
+}
+
+fn terminal_blocks(view: &SessionView) -> Vec<String> {
+    view.windows
+        .iter()
+        .flat_map(|window| window.blocks())
+        .filter(|block| block.is_terminal())
+        .map(|block| block.block_id.clone())
+        .collect()
 }
 
 fn writer(control: &Arc<ControlConnection>, pane: &Pane) -> OrderedWriter {

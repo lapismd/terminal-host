@@ -52,6 +52,29 @@ impl PtyService {
         })
     }
     pub fn create(&self, cwd: Option<&str>, cols: u16, rows: u16) -> io::Result<Uuid> {
+        self.spawn(cwd, cols, rows, &self.shell)
+    }
+    /// Launch one session with host policy resolved for that launch, such as a
+    /// shell setting read at request time. The service default is unchanged.
+    pub fn create_with(
+        &self,
+        cwd: Option<&str>,
+        cols: u16,
+        rows: u16,
+        shell: &ShellCommand,
+    ) -> io::Result<Uuid> {
+        if !shell.program.is_absolute() {
+            return Err(invalid("Terminal host paths must be absolute"));
+        }
+        self.spawn(cwd, cols, rows, shell)
+    }
+    fn spawn(
+        &self,
+        cwd: Option<&str>,
+        cols: u16,
+        rows: u16,
+        shell: &ShellCommand,
+    ) -> io::Result<Uuid> {
         let cwd = self.resolve_cwd(cwd)?;
         let mut sessions = self
             .sessions
@@ -69,7 +92,7 @@ impl PtyService {
                 "Terminal session limit reached",
             ));
         }
-        let session = Arc::new(Session::spawn(&cwd, &self.shell, cols, rows)?);
+        let session = Arc::new(Session::spawn(&cwd, shell, cols, rows)?);
         let id = Uuid::new_v4();
         sessions.insert(id, session);
         Ok(id)

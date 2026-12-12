@@ -76,3 +76,41 @@ fn custom_command_still_requires_an_absolute_program() {
         .is_err()
     );
 }
+
+#[test]
+fn a_per_session_command_overrides_the_service_default_for_that_launch_only() {
+    let root = tempfile::tempdir().unwrap();
+    let service = PtyService::new(root.path(), Path::new("/bin/bash")).unwrap();
+    let mut command = ShellCommand::login_interactive(Path::new("/bin/sh"));
+    command.args = ["-c", "printf 'PER_SESSION:%s\\n' \"$LAUNCH\"; exit 3"]
+        .map(Into::into)
+        .into();
+    command.env.push(("LAUNCH".into(), "override".into()));
+    let custom = service.create_with(None, 80, 24, &command).unwrap();
+    let (output, code) = collect(&service, custom);
+    assert!(output.contains("PER_SESSION:override\r\n"), "{output}");
+    assert_eq!(code, Some(3));
+
+    let default = service.create(None, 80, 24).unwrap();
+    service
+        .write(
+            default,
+            b"shopt -q login_shell && printf 'DEFAULT_SHELL_OK:%s\\n' \"${LAUNCH:-unset}\"; exit\n",
+        )
+        .unwrap();
+    assert!(
+        collect(&service, default)
+            .0
+            .contains("DEFAULT_SHELL_OK:unset\r\n")
+    );
+}
+
+#[test]
+fn a_per_session_command_requires_an_absolute_program_and_the_admitted_cwd() {
+    let root = tempfile::tempdir().unwrap();
+    let service = PtyService::new(root.path(), Path::new("/bin/bash")).unwrap();
+    let relative = ShellCommand::login_interactive(Path::new("bash"));
+    assert!(service.create_with(None, 80, 24, &relative).is_err());
+    let absolute = ShellCommand::login_interactive(Path::new("/bin/sh"));
+    assert!(service.create_with(Some(".."), 80, 24, &absolute).is_err());
+}

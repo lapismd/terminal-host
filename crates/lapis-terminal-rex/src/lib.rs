@@ -223,6 +223,13 @@ impl RexProvider {
         lock(&self.inner.state).host_id.clone()
     }
 
+    /// Whether the connected Rex supports both window reordering and transfer.
+    pub fn supports_window_moves(&self) -> bool {
+        lock(&self.inner.control).as_ref().is_some_and(|control| {
+            control.info().api_revision >= rex_client::WINDOW_TRANSFER_REVISION
+        })
+    }
+
     /// Connects through any transport; tests use `rex-client`'s fake server.
     pub fn with_transport(
         transport: Arc<dyn RexTransport>,

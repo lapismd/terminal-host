@@ -75,3 +75,17 @@ mise CI lanes. Production Rust code and transport contracts are unchanged.
 - Current-source package publication is N/A: both Rust crates remain private.
   Historical npm/release archival is verified independently; no Changesets or
   retired runtime publication has been introduced.
+
+## Fail-closed fork policy follow-up
+
+The initial job-level same-repository condition could skip required validation
+for a fork after native trust approval. Replace it with a failing first step
+before checkout; require maintainer review of the exact fork head and promotion
+to a same-repository branch/replacement PR, which must pass the complete graph.
+No secret, direct status override or main-protection exception is involved.
+
+A YAML/control-flow probe rejects the old conditional required job (one policy
+failure), accepts the unconditional required job with the pre-checkout fork
+condition (zero policy failures), and executes its shell body to verify exit 1.
+The full local mise graph still passes all 49 tests and specification checks;
+the trusted hosted PR path must pass again before merge.

@@ -47,3 +47,7 @@ discovery use `mise run spec:search -- --semantic "topic"`; check local QMD
 wiring with `mise run doctor`.
 
 Canonical current requirements live in [`spec/src`](./spec/src).
+
+Fork contributions require manual maintainer review and promotion of the exact
+reviewed head to a same-repository branch/PR. Direct fork validation fails before
+checkout; the replacement PR must pass the complete required Rust check.

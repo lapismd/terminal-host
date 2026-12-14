@@ -43,3 +43,7 @@ repository CI configuration and follow the same mapped specification discipline.
 Qualified deployment receipts identify the repository and exact source commit.
 The migration record distinguishes source protection from the GitHub mirror
 destination writer allowance and records the historical-package archive proof.
+
+Fork-validation guidance must retain an executable failure before checkout and
+the required-check gate. A skipped job is not validation; approved source is
+promoted to a same-repository PR and checked in full (TH-ARCH-008).

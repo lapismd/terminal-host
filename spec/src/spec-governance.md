@@ -6,12 +6,12 @@ same Jujutsu change.
 
 ## Requirements
 
-| ID         | Requirement                                                                                                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| TH-GOV-001 | `spec/src` MUST remain the canonical current specification and MUST build with mdBook.                                                                                               |
+| ID         | Requirement                                                                                                                                                                                                                  |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TH-GOV-001 | `spec/src` MUST remain the canonical current specification and MUST build with mdBook.                                                                                                                                       |
 | TH-GOV-002 | Protected Rust and Cargo changes MUST update `sessions.md`, or `rex.md` for the Rex provider crate; CI, audit, repository-boundary, README, license or agent-guidance changes MUST update `architecture.md` or this chapter. |
-| TH-GOV-003 | Every normative requirement ID MUST be unique and MUST have exactly one verification row with concrete evidence.                                                                     |
-| TH-GOV-004 | The tracked Rust-only audit MUST fail when required Rust authority is missing or when retired npm, Deno, JavaScript, TypeScript, CLI, WebSocket, download or release paths return.   |
+| TH-GOV-003 | Every normative requirement ID MUST be unique and MUST have exactly one verification row with concrete evidence.                                                                                                             |
+| TH-GOV-004 | The tracked Rust-only audit MUST fail when required Rust authority is missing or when retired npm, Deno, JavaScript, TypeScript, CLI, WebSocket, download or release paths return.                                           |
 
 ## Change map
 
@@ -21,3 +21,18 @@ same Jujutsu change.
 | `crates/lapis-terminal-rex/**`                                           | `rex.md`, `architecture.md`             |
 | `ci/check-rust-only.sh`, `.github/workflows/**`, `.gitignore`            | `architecture.md`, `spec-governance.md` |
 | `AGENTS.md`, `README.md`, `CHANGELOG.md`, `LICENSE.md`, `spec/book.toml` | `architecture.md`, `spec-governance.md` |
+
+## Reproducible specification tooling
+
+| ID         | Requirement                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TH-GOV-005 | The Deno-free spec-validator MUST use JSON configuration and the existing table requirement family, enforce unique normative IDs, complete verification evidence, chapter/file bounds, book wiring and mapped protected changes without introducing tracked JavaScript/TypeScript source or a package manifest. QMD discovery and indexing MUST remain local tooling rather than a CI model-download dependency. |
+
+The existing table contracts retain their authored prose and do not adopt a new
+word/sentence limit during infrastructure migration. Source CI remains Rust-only;
+external Node CLI tooling is provisioned through checksum-locked mise. The normal
+Rust-only audit still forbids retired implementation and publication paths.
+Protected areas now include `.forgejo/workflows`, mise/rust-toolchain locks,
+JSON validator configuration, scoped tooling registry config and `ci` helpers.
+The Rex program-metadata requirements moved unchanged to `rex-programs.md` to
+keep each canonical chapter within 32 KiB; IDs and verification rows are preserved.

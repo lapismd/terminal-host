@@ -1,0 +1,77 @@
+{
+  "name": "terminal-host",
+  "idPattern": "^TH-[A-Z]+-\\d{3}$",
+  "requirementStyle": "table",
+  "minAcceptance": 0,
+  "maxAcceptance": null,
+  "ruleIds": {
+    "summary": "TH-GOV-001",
+    "fileLimits": "TH-GOV-001",
+    "governance": "TH-GOV-003",
+    "verification": "TH-GOV-003",
+    "book": "TH-GOV-001",
+    "bookIgnore": "TH-GOV-001",
+    "specFirst": "TH-GOV-002",
+    "qmd": "TH-GOV-001",
+    "internal": "TH-GOV-001"
+  },
+  "validators": {
+    "summary": true,
+    "fileLimits": true,
+    "governance": {
+      "acceptance": false,
+      "normative": true,
+      "proseLimits": false,
+      "references": true,
+      "changeMap": false
+    },
+    "verification": {
+      "file": "verification.md",
+      "idMode": "single",
+      "rowMultiplicity": "exactly-one",
+      "rejectOrphans": true,
+      "requireEvidence": true
+    },
+    "book": true,
+    "qmd": {
+      "collection": "terminal-host"
+    },
+    "specFirst": {
+      "mode": "mapped",
+      "protected": [
+        "^crates/",
+        "^Cargo\\.(toml|lock)$",
+        "^ci/",
+        "^\\.forgejo/",
+        "^mise\\.(toml|lock)$",
+        "^rust-toolchain\\.toml$",
+        "^spec-validator\\.config\\.json$",
+        "^(AGENTS|README)\\.md$",
+        "^\\.npmrc$",
+        "^\\.gitignore$",
+        "^\\.qmd/"
+      ],
+      "rules": [
+        {
+          "pattern": "^crates/lapis-terminal-service/|^Cargo\\.(toml|lock)$",
+          "chapters": ["spec/src/sessions.md", "spec/src/architecture.md"]
+        },
+        {
+          "pattern": "^crates/lapis-terminal-rex/",
+          "chapters": ["spec/src/rex.md", "spec/src/architecture.md"]
+        },
+        {
+          "pattern": "^(ci/|\\.forgejo/|mise\\.|rust-toolchain\\.toml|spec-validator\\.config\\.json|AGENTS\\.md|README\\.md|\\.npmrc|\\.gitignore|\\.qmd/)",
+          "chapters": [
+            "spec/src/architecture.md",
+            "spec/src/spec-governance.md"
+          ]
+        }
+      ]
+    }
+  },
+  "check": {
+    "build": true,
+    "first": true
+  }
+}

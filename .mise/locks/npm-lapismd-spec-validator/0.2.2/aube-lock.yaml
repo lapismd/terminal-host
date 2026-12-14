@@ -1,0 +1,40 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@lapismd/spec-validator':
+        specifier: 0.2.2
+        version: 0.2.2
+
+packages:
+
+  '@lapismd/spec-validator@0.2.2':
+    resolution: {integrity: sha512-j0GAMNwIFsVbcgL3rIqQC/dfr1Lhn90gFmJKbVlWreDKeBoT8UyllPk9eq7ELRWDfDBOiGxytY7XlvAPR5PTVg==}
+    engines: {node: '>=22'}
+    hasBin: true
+
+  jiti@2.7.0:
+    resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
+    hasBin: true
+
+  typescript@5.9.3:
+    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
+
+snapshots:
+
+  '@lapismd/spec-validator@0.2.2':
+    dependencies:
+      jiti: 2.7.0
+      typescript: 5.9.3
+
+  jiti@2.7.0: {}
+
+  typescript@5.9.3: {}

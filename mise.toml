@@ -1,0 +1,49 @@
+min_version = "2026.10.25"
+
+[tools]
+rust = "1.100.1"
+sccache = "0.21.0"
+mdbook = "0.5.4"
+node = "24.15.0"
+"npm:@lapismd/spec-validator" = "0.2.2"
+jj = "0.45.1"
+
+[settings]
+lockfile = true
+download_cache = true
+
+[env]
+RUSTC_WRAPPER = "sccache"
+CARGO_INCREMENTAL = "0"
+SCCACHE_DIR = "{{env.HOME}}/.cache/lapis/sccache"
+SCCACHE_CACHE_SIZE = "5G"
+NPM_CONFIG_USERCONFIG = "{{config_root}}/.npmrc"
+
+[tasks.setup]
+run = "mise install --locked rust sccache mdbook node npm:@lapismd/spec-validator jj"
+[tasks.install]
+run = "cargo fetch --locked"
+[tasks.audit]
+run = "./ci/check-rust-only.sh"
+[tasks.check]
+run = ["./ci/check-rust-only.sh", "cargo fmt --all --check", "cargo clippy --locked --workspace --all-targets -- -D warnings"]
+[tasks.test]
+run = "cargo test --locked --workspace"
+[tasks.build]
+run = "cargo build --locked --workspace"
+[tasks.spec]
+run = "spec-validator check"
+[tasks."spec:search"]
+run = "spec-validator search"
+[tasks."spec:index"]
+run = "spec-validator index"
+[tasks.doctor]
+run = "spec-validator doctor"
+[tasks."cache:stats"]
+run = "sccache --show-stats"
+[tasks."ci:verify"]
+run = [{task="install"}, {task="check"}, {task="test"}, {task="build"}, {task="spec"}]
+
+[tasks."cache:qualify"]
+description = "Prove cold/warm/source-invalidation cache behavior in a disposable workspace"
+run = "sh ci/check-compiler-cache.sh"

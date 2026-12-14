@@ -8,3 +8,8 @@ spec/book/
 .DS_Store
 AGENTS.override.md
 .cursor/
+/.qmd/*.sqlite*
+/.qmd/*.db*
+/.qmd/cache/
+
+.qmd/index.sqlite*

@@ -47,3 +47,5 @@ destination writer allowance and records the historical-package archive proof.
 Fork-validation guidance must retain an executable failure before checkout and
 the required-check gate. A skipped job is not validation; approved source is
 promoted to a same-repository PR and checked in full (TH-ARCH-008).
+
+The README carries the Forgejo CI and published specification badges.

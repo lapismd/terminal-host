@@ -45,3 +45,6 @@ Node 24.19.0 is pinned for external specification tooling: the local QMD query
 crashed during native SQLite cleanup under 24.15.0 and passed under 24.19.0.
 The repository doctor policy records the exact observed PR check context; live
 settings qualification uses the shared release-tools read-only audit.
+
+Rex command acceptance waits for initial stream seeding before taking an RPC
+snapshot; the full request-list assertion retains the no-op boundary.

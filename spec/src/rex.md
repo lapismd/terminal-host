@@ -50,3 +50,11 @@ Terminal program metadata requirements are in [Rex program metadata](rex-program
 
 Rex dependency Git coordinates now use `https://code.ju.ma/lapismd/rex-client`
 at the same exact commit; the wire protocol and provider contracts are unchanged.
+
+Command no-op acceptance MUST establish completion of fixture startup work before
+snapshotting all observed RPCs; background stream setup is not a command effect (TH-REX-013).
+The assertion must still reject every additional request caused by the no-op.
+
+Older-view event acceptance observes the new pane hydration event as well as
+its seeded screen before asserting silence for an outdated view (TH-REX-006,
+TH-REX-007, TH-REX-019). It must not discard unexpected events as a workaround.

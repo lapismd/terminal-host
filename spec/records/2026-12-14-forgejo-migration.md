@@ -28,3 +28,24 @@ Source baseline: `d6b52aa50d2b49c12df4338fc034fd4c030f6451`.
   query. Canonical validation/book generation also passes.
 - Hosted CI, exact PR check protection, cache dispatch and main Pages publication
   remain pending. GitHub authority/mirror cutover must follow these proofs.
+
+
+## Repeated-suite repair
+
+A subsequent pinned-toolchain full run reproduced the float no-op failure.
+Full-RPC diagnostics proved that the extra request was the asynchronous initial
+`com.superlogical.terminal.format`, not a float/dock command. Wait for the complete
+seeded screen before the no-op boundary; compare entire request lists, preserving
+and strengthening the zero-extra-request assertion. The shared seeded helper now
+also waits for the replay append, which occurs after the grid event publication.
+
+Stress testing then exposed a second pre-existing race in
+`a_newer_view_publishes_an_event_and_streams_new_panes`: new-pane program hydration
+could publish after the cursor used to assert silence for an outdated view. The
+test now observes that expected program event as well as screen seeding before
+capturing its cursor. The outdated-view silence assertion is unchanged.
+
+Before: two distinct asynchronous-boundary failures, each one failing case in
+its complete Rex run. After: both exact targets pass; 60 complete Rex runs (1020
+cases) pass with zero failures, followed by the full 49-case workspace and all
+mise CI lanes. Production Rust code and transport contracts are unchanged.

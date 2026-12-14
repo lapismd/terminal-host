@@ -161,6 +161,12 @@ fn seeded(provider: &RexProvider) {
             .size
             .is_some()
     });
+    // Size is stored before its event is published. The seeded replay is
+    // appended after that publication and the format reply, forming a barrier.
+    let stream = provider.view(SESSION).unwrap().panes["block:1"]
+        .stream_id
+        .unwrap();
+    assert!(read_all(provider, stream, b"\x1bcSCREEN".len()).starts_with(b"\x1bcSCREEN"));
 }
 
 fn methods(rex: &FakeRex) -> Vec<(String, Value)> {
@@ -321,8 +327,17 @@ fn a_newer_view_publishes_an_event_and_streams_new_panes() {
     assert_eq!(root["direction"], "column");
     assert_eq!(root["ratio"], 0.25);
     assert_eq!(root["before"]["paneId"], "block:1");
+    // Refresh hydrates a new pane independently from its screen stream.
+    // Observe that event too before testing that an old view emits nothing.
+    eventually("block:2 program event", || {
+        f.provider
+            .events(0, Duration::ZERO)
+            .events
+            .iter()
+            .any(|event| event.pane_id.as_deref() == Some("block:2") && event.program.is_some())
+    });
     // An older revision is ignored. Start after every event so far, including
-    // the grid block:2 seeded before its screen above.
+    // the grid and program events for block:2.
     let cursor = f.provider.events(events.cursor, Duration::ZERO).cursor;
     f.rex
         .emit_session_event(SESSION, "session_view_changed", json!({"revision": 4}));
@@ -572,7 +587,14 @@ fn list_and_create_sessions() {
 #[test]
 fn floating_and_move_commands_map_to_rex_methods() {
     let f = fixture(script(b"", FakeStreamEnd::Hold, None));
-    f.provider.attach(SESSION).unwrap();
+    let view = f.provider.attach(SESSION).unwrap();
+    // SnapshotComplete starts asynchronous size/format requests. Wait for the
+    // complete seeded screen before asserting that a command sends no RPCs.
+    let stream = view.panes["block:1"].stream_id.unwrap();
+    assert_eq!(
+        read_all(&f.provider, stream, b"\x1bcSCREEN".len()),
+        b"\x1bcSCREEN"
+    );
     let rect = |x, y, width, height| MuxRect {
         x,
         y,
@@ -583,11 +605,11 @@ fn floating_and_move_commands_map_to_rex_methods() {
         .float_pane(SESSION, "block:1", true, Some(rect(0.1, 0.2, 0.5, 0.4)))
         .unwrap();
     // Docking an already tiled pane changes nothing.
-    let before = methods(&f.rex).len();
+    let before = methods(&f.rex);
     f.provider
         .float_pane(SESSION, "block:1", false, None)
         .unwrap();
-    assert_eq!(methods(&f.rex).len(), before);
+    assert_eq!(methods(&f.rex), before);
     f.provider
         .float_pane(SESSION, "block:9", false, None)
         .unwrap();
@@ -648,7 +670,7 @@ fn floating_and_move_commands_map_to_rex_methods() {
     );
 
     // Rejected before any call.
-    let before = methods(&f.rex).len();
+    let before = methods(&f.rex);
     assert!(
         f.provider
             .move_layer(SESSION, "layer:f", rect(0.6, 0.0, 0.5, 0.5))
@@ -680,7 +702,7 @@ fn floating_and_move_commands_map_to_rex_methods() {
             .minimize_layer("session:other", "layer:f", true)
             .is_err()
     );
-    assert_eq!(methods(&f.rex).len(), before);
+    assert_eq!(methods(&f.rex), before);
 }
 
 fn all_after(rex: &FakeRex, name: &str) -> Vec<Value> {

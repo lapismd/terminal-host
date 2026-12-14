@@ -49,19 +49,26 @@
         "^(AGENTS|README)\\.md$",
         "^\\.npmrc$",
         "^\\.gitignore$",
-        "^\\.qmd/"
+        "^\\.qmd/",
+        "^release-tools\\.doctor\\.json$"
       ],
       "rules": [
         {
           "pattern": "^crates/lapis-terminal-service/|^Cargo\\.(toml|lock)$",
-          "chapters": ["spec/src/sessions.md", "spec/src/architecture.md"]
+          "chapters": [
+            "spec/src/sessions.md",
+            "spec/src/architecture.md"
+          ]
         },
         {
           "pattern": "^crates/lapis-terminal-rex/",
-          "chapters": ["spec/src/rex.md", "spec/src/architecture.md"]
+          "chapters": [
+            "spec/src/rex.md",
+            "spec/src/architecture.md"
+          ]
         },
         {
-          "pattern": "^(ci/|\\.forgejo/|mise\\.|rust-toolchain\\.toml|spec-validator\\.config\\.json|AGENTS\\.md|README\\.md|\\.npmrc|\\.gitignore|\\.qmd/)",
+          "pattern": "^(release-tools\\.doctor\\.json|ci/|\\.forgejo/|mise\\.|rust-toolchain\\.toml|spec-validator\\.config\\.json|AGENTS\\.md|README\\.md|\\.npmrc|\\.gitignore|\\.qmd/)",
           "chapters": [
             "spec/src/architecture.md",
             "spec/src/spec-governance.md"

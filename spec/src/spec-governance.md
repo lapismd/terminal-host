@@ -36,3 +36,6 @@ Protected areas now include `.forgejo/workflows`, mise/rust-toolchain locks,
 JSON validator configuration, scoped tooling registry config and `ci` helpers.
 The Rex program-metadata requirements moved unchanged to `rex-programs.md` to
 keep each canonical chapter within 32 KiB; IDs and verification rows are preserved.
+
+The locked external Node runtime and exact-check doctor policy are part of
+repository CI configuration and follow the same mapped specification discipline.

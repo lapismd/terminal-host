@@ -4,7 +4,7 @@ min_version = "2026.10.25"
 rust = "1.100.1"
 sccache = "0.21.0"
 mdbook = "0.5.4"
-node = "24.15.0"
+node = "24.19.0"
 "npm:@lapismd/spec-validator" = "0.2.2"
 jj = "0.45.1"
 

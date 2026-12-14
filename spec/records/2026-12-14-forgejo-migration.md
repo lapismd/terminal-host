@@ -23,7 +23,8 @@ Source baseline: `d6b52aa50d2b49c12df4338fc034fd4c030f6451`.
   introduced no further compiler failures. Product source/target are untouched.
 - `mise run doctor`: ten checks passed, zero warnings after local QMD native
   rebuild. Semantic search still reports embedding/model initialization failure
-  and degrades to the documented source-search fallback. Local semantic discovery
-  remains an issue; canonical validation/book generation passes independently.
+  and degrades to the documented source-search fallback. Direct query diagnosis isolated a native SQLite cleanup assertion under Node
+  24.15.0. The committed Node 24.19.0 pin passes index and the same semantic
+  query. Canonical validation/book generation also passes.
 - Hosted CI, exact PR check protection, cache dispatch and main Pages publication
   remain pending. GitHub authority/mirror cutover must follow these proofs.

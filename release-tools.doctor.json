@@ -1,0 +1,6 @@
+{
+  "repository": "lapismd/terminal-host",
+  "checks": [
+    "Rust service CI / Verify Rust service (pull_request)"
+  ]
+}

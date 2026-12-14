@@ -40,3 +40,8 @@ Node and the Deno-free spec-validator CLI are external build tools, not restored
 JavaScript product source or npm packaging. JSON configuration preserves this
 repository's table requirement profile, normative IDs and exactly-one verification
 rows; historical prose is not reformatted into a different requirement family.
+
+Node 24.19.0 is pinned for external specification tooling: the local QMD query
+crashed during native SQLite cleanup under 24.15.0 and passed under 24.19.0.
+The repository doctor policy records the exact observed PR check context; live
+settings qualification uses the shared release-tools read-only audit.

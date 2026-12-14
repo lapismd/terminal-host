@@ -48,3 +48,8 @@ settings qualification uses the shared release-tools read-only audit.
 
 Rex command acceptance waits for initial stream seeding before taking an RPC
 snapshot; the full request-list assertion retains the no-op boundary.
+
+The cutover is qualified by PR run 4, cache proof run 5 and main validation/Pages
+run 6. Main restored tool/Cargo caches with 129 Rust compiler hits and zero
+misses. GitHub mirroring is delivery from protected Forgejo main, with GitHub
+Actions disabled before the first sync; see the migration record.

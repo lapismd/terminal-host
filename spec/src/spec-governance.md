@@ -39,3 +39,7 @@ keep each canonical chapter within 32 KiB; IDs and verification rows are preserv
 
 The locked external Node runtime and exact-check doctor policy are part of
 repository CI configuration and follow the same mapped specification discipline.
+
+Qualified deployment receipts identify the repository and exact source commit.
+The migration record distinguishes source protection from the GitHub mirror
+destination writer allowance and records the historical-package archive proof.

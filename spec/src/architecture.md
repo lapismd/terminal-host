@@ -13,10 +13,38 @@ retired npm, Deno, CLI, WebSocket or browser-client surfaces.
 
 ## Requirements
 
-| ID          | Requirement                                                                                                                                                                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TH-ARCH-001 | The repository MUST retain `Cargo.toml`, `Cargo.lock` and `crates/lapis-terminal-service/**` in place. The crate MUST remain private with `publish = false`, and consumers MUST select it through exact Git revisions.       |
-| TH-ARCH-002 | The Rust service MUST own only PTY process, session and replay mechanics. Authentication, vault admission, transport, workspace policy and terminal presentation MUST remain host or plugin responsibilities.                |
-| TH-ARCH-003 | Current source and CI MUST NOT restore npm packaging, Deno runtime code, a standalone CLI, WebSocket transport, native-library downloads or release publication. Historical artifacts and Git history MUST remain preserved. |
-| TH-ARCH-004 | Pull requests and main pushes MUST run the Rust-only source audit, formatting, Clippy with warnings denied, workspace tests, workspace build and mdBook build.                                                               |
-| TH-ARCH-005 | `crates/lapis-terminal-rex/**` MUST remain a private crate (`publish = false`) that depends on `rex-client` by exact Git revision and on no retired surface. It MUST own only Rex session mirroring, pane streams and replay; admission, transport and presentation stay with hosts and plugins. |
+| ID          | Requirement                                                                                                                                                                                                                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TH-ARCH-001 | The repository MUST retain `Cargo.toml`, `Cargo.lock` and `crates/lapis-terminal-service/**` in place. The crate MUST remain private with `publish = false`, and consumers MUST select it through exact Git revisions.                                                                               |
+| TH-ARCH-002 | The Rust service MUST own only PTY process, session and replay mechanics. Authentication, vault admission, transport, workspace policy and terminal presentation MUST remain host or plugin responsibilities.                                                                                        |
+| TH-ARCH-003 | Current source and CI MUST NOT restore npm packaging, Deno runtime code, a standalone CLI, WebSocket transport, native-library downloads or release publication. Historical artifacts and Git history MUST remain preserved; one-off archival mirroring MUST NOT restore active release publication. |
+| TH-ARCH-004 | Pull requests and main pushes MUST run the Rust-only source audit, formatting, Clippy with warnings denied, workspace tests, workspace build and mdBook build.                                                                                                                                       |
+| TH-ARCH-005 | `crates/lapis-terminal-rex/**` MUST remain a private crate (`publish = false`) that depends on `rex-client` by exact Git revision and on no retired surface. It MUST own only Rex session mirroring, pane streams and replay; admission, transport and presentation stay with hosts and plugins.     |
+
+## Forgejo migration and reproducible tooling
+
+The current Rust service stays private and is consumed through exact Forgejo Git
+revisions. The retired `@lapismd/terminal-host@0.1.0` package and existing tag are
+archival imports only; they do not create an npm or crates.io release pipeline.
+Rex client source is mirrored at the identical `8a230a7ef2e0b4eaebf446bfbbfc58256e906d9e`
+commit; only the Git host coordinate changes.
+
+| ID          | Requirement                                                                                                                                                                                                                                                                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TH-ARCH-006 | Local and Forgejo checks MUST use a committed mise lock and Rust 1.100.1 with rustfmt and Clippy, matching the last qualified GitHub toolchain, alongside locked sccache and mdBook. The same mise tasks MUST expose audit, formatting/Clippy, tests, build and specification validation locally and in CI.                                             |
+| TH-ARCH-007 | Rust CI MUST restore Cargo downloads and compiler-keyed sccache, disable incremental compilation for qualification, report cache statistics and prove cold miss, clean-target warm hit and changed-source miss in a disposable copy before migration is marked qualified. Product target output and source MUST NOT be cleaned or edited by that proof. |
+| TH-ARCH-008 | Forgejo MUST become authoritative through protected-main PR merges requiring successful named checks and rejecting direct pushes, including admins; conflict-free outdated PRs MAY merge after checks pass. GitHub Actions MUST be disabled before a one-way source mirror is enabled.                                                                  |
+| TH-ARCH-009 | A validated main specification MUST publish to the existing Forgejo Pages service at `https://lapismd.pages.retin.eu/terminal-host/`, preserve source identity and reject stale main artifacts. PR validation MUST retain and verify a single archived book without publishing.                                                                         |
+
+Node and the Deno-free spec-validator CLI are external build tools, not restored
+JavaScript product source or npm packaging. JSON configuration preserves this
+repository's table requirement profile, normative IDs and exactly-one verification
+rows; historical prose is not reformatted into a different requirement family.
+
+Node 24.19.0 is pinned for external specification tooling: the local QMD query
+crashed during native SQLite cleanup under 24.15.0 and passed under 24.19.0.
+The repository doctor policy records the exact observed PR check context; live
+settings qualification uses the shared release-tools read-only audit.
+
+Rex command acceptance waits for initial stream seeding before taking an RPC
+snapshot; the full request-list assertion retains the no-op boundary.

@@ -22,6 +22,12 @@ require_path() {
 
 require_path Cargo.toml
 require_path Cargo.lock
+require_path mise.toml
+require_path mise.lock
+require_path rust-toolchain.toml
+require_path spec-validator.config.json
+require_path .forgejo/workflows/ci.yml
+require_path ci/check-compiler-cache.sh
 require_path crates/lapis-terminal-service/Cargo.toml
 require_path crates/lapis-terminal-service/src/lib.rs
 require_path crates/lapis-terminal-service/src/output.rs

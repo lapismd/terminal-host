@@ -405,7 +405,7 @@ dependencies = [
 [[package]]
 name = "rex-client"
 version = "0.1.0"
-source = "git+https://github.com/lapismd/rex-client?rev=8a230a7ef2e0b4eaebf446bfbbfc58256e906d9e#8a230a7ef2e0b4eaebf446bfbbfc58256e906d9e"
+source = "git+https://code.ju.ma/lapismd/rex-client?rev=8a230a7ef2e0b4eaebf446bfbbfc58256e906d9e#8a230a7ef2e0b4eaebf446bfbbfc58256e906d9e"
 dependencies = [
  "base64",
  "futures-util",

@@ -16,13 +16,34 @@ unpublish them.
 
 ## Development
 
+Install [mise](https://mise.jdx.dev), then use the same locked commands locally
+and in Forgejo. `ci:verify` runs fetching, the Rust-only audit, formatting, Clippy,
+workspace tests/builds, and the canonical specification/book checks.
+
 ```sh
-./ci/check-rust-only.sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo build --workspace
-mdbook build spec
+mise run setup
+mise run ci:verify
+mise run cache:stats
+# Optional isolated cold/warm/source-invalidation proof:
+mise run cache:qualify
 ```
+
+Rust is pinned to the last successful GitHub toolchain. Cargo downloads and
+sccache compiler objects are restored by the shared, immutable release-tools
+actions. `CARGO_INCREMENTAL=0` enables reusable compiler caching. Compilation
+uses the heavy runner class; Pages delivery uses the light class. No credentials
+are needed for local validation or public dependency downloads.
+
+Forgejo is the migration target for source and checks; main requires green PR
+checks and rejects direct pushes. GitHub Actions stays unchanged until the
+verified authority cutover. The retired npm version `0.1.0` is archived in the
+[Forgejo package registry](https://code.ju.ma/lapismd/-/packages/npm/%40lapismd%2Fterminal-host).
+This private Rust workspace does not create new npm or crates.io releases.
+
+The [published specification](https://lapismd.pages.retin.eu/terminal-host/)
+is deployed from validated main artifacts with an exact source receipt.
+PR artifacts contain the same book without deploying it. For specification
+discovery use `mise run spec:search -- --semantic "topic"`; check local QMD
+wiring with `mise run doctor`.
 
 Canonical current requirements live in [`spec/src`](./spec/src).

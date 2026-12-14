@@ -1,0 +1,51 @@
+# Forgejo migration qualification
+
+Source baseline: `d6b52aa50d2b49c12df4338fc034fd4c030f6451`.
+
+- The private Rust crates remain unpublished. Retired npm/Deno source stays retired.
+- Historical `@lapismd/terminal-host@0.1.0` was mirrored after dry-run, downloaded
+  with matching SHA-512, and installed in a clean consumer with scripts disabled.
+  SHA-256: `0702fc38a37b6f9ae277c3fdcb008dadd38195a9e79879e4763a2531a77e416d`.
+  Existing tag/release notes were preserved; no new current-source version was cut.
+- Rex dependency source moved to Forgejo at the identical immutable revision
+  `8a230a7ef2e0b4eaebf446bfbbfc58256e906d9e` (verified present there).
+- `mise run ci:verify` passed: Rust-only audit, rustfmt, all-target Clippy,
+  49 workspace tests, workspace build and all three spec-validator check lanes.
+- Rust 1.100.1 matches successful GitHub run 49023289271. An initial Rust 1.99
+  workspace run had one failure in `floating_and_move_commands_map_to_rex_methods`
+  (global RPC-count assertion). Two exact reruns passed on 1.99; twenty exact
+  reruns and the full workspace passed on 1.100.1. No assertion or Rust test
+  source was changed. This observation does not establish a compiler root cause.
+- `mise run cache:qualify` passed on a disposable copy: 62 cold misses, 62 warm
+  hits, 64 cumulative misses after an edit. Successful Cargo builds are enforced.
+  sccache's compile-failure counter includes intentional nightly capability probes
+  from proc-macro2, thiserror and anyhow on stable Rust (E0554); the source edit
+  introduced no further compiler failures. Product source/target are untouched.
+- `mise run doctor`: ten checks passed, zero warnings after local QMD native
+  rebuild. Semantic search still reports embedding/model initialization failure
+  and degrades to the documented source-search fallback. Direct query diagnosis isolated a native SQLite cleanup assertion under Node
+  24.15.0. The committed Node 24.19.0 pin passes index and the same semantic
+  query. Canonical validation/book generation also passes.
+- Hosted CI, exact PR check protection, cache dispatch and main Pages publication
+  remain pending. GitHub authority/mirror cutover must follow these proofs.
+
+
+## Repeated-suite repair
+
+A subsequent pinned-toolchain full run reproduced the float no-op failure.
+Full-RPC diagnostics proved that the extra request was the asynchronous initial
+`com.superlogical.terminal.format`, not a float/dock command. Wait for the complete
+seeded screen before the no-op boundary; compare entire request lists, preserving
+and strengthening the zero-extra-request assertion. The shared seeded helper now
+also waits for the replay append, which occurs after the grid event publication.
+
+Stress testing then exposed a second pre-existing race in
+`a_newer_view_publishes_an_event_and_streams_new_panes`: new-pane program hydration
+could publish after the cursor used to assert silence for an outdated view. The
+test now observes that expected program event as well as screen seeding before
+capturing its cursor. The outdated-view silence assertion is unchanged.
+
+Before: two distinct asynchronous-boundary failures, each one failing case in
+its complete Rex run. After: both exact targets pass; 60 complete Rex runs (1020
+cases) pass with zero failures, followed by the full 49-case workspace and all
+mise CI lanes. Production Rust code and transport contracts are unchanged.

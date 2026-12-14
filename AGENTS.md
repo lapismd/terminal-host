@@ -34,3 +34,19 @@ warnings`, `cargo test --workspace`, `cargo build --workspace`, and `mdbook
 build spec`.
 5. Commit each verified slice with Jujutsu. This is a standing request; do not
    wait for the user to ask.
+
+## Forgejo and mise
+
+Use `mise run setup` then `mise run ci:verify` for the full local Rust validation
+graph. `mise run cache:qualify` additionally proves compiler caching in disposable
+source/target/cache directories. Keep heavy compilation on `lapis-docker`; small
+Pages publication may use `lapis-light`. Follow release-tools docs/workers.md.
+
+Use `mise run spec:search -- --semantic "topic"` before canonical scans and
+`mise run doctor` for specification wiring; QMD is a discovery cache. Keep the
+JSON table profile rather than adding JavaScript config or package manifests.
+Rex program metadata lives in spec/src/rex-programs.md beside the provider chapter.
+
+Forgejo main requires passing named checks and PR merges, including admins; no
+direct pushes. Outdated conflict-free branches may merge when checks pass. Retain
+historical npm artifacts without restoring active npm/Rust package publication.

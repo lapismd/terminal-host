@@ -50,3 +50,11 @@ Rex program metadata lives in spec/src/rex-programs.md beside the provider chapt
 Forgejo main requires passing named checks and PR merges, including admins; no
 direct pushes. Outdated conflict-free branches may merge when checks pass. Retain
 historical npm artifacts without restoring active npm/Rust package publication.
+
+Fork PR validation must fail before source checkout, never skip the required job.
+Review the exact fork head, promote that reviewed commit to a same-repository
+feature branch with Jujutsu, and open a replacement PR for full required CI.
+Close the original fork PR with the replacement link. Do not manually mark a
+skipped fork check successful or bypass protected main. Forgejo's approval UI
+alone does not replace this promotion step; use Approve once for untrusted
+workflow review, never blanket trust solely to unblock a run.

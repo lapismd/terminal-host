@@ -53,3 +53,8 @@ The cutover is qualified by PR run 4, cache proof run 5 and main validation/Page
 run 6. Main restored tool/Cargo caches with 129 Rust compiler hits and zero
 misses. GitHub mirroring is delivery from protected Forgejo main, with GitHub
 Actions disabled before the first sync; see the migration record.
+
+Fork PRs fail before source checkout rather than skipping the required job.
+Maintainers review the exact head and promote it to a same-repository branch/PR
+for full required validation; only that green PR may merge. Native Forgejo trust
+approval does not substitute for the promotion boundary (TH-ARCH-008).

@@ -1,5 +1,8 @@
 # Terminal Host Rust PTY service
 
+[![CI](https://code.ju.ma/lapismd/terminal-host/badges/workflows/ci.yml/badge.svg?branch=main)](https://code.ju.ma/lapismd/terminal-host/actions?workflow=ci.yml)
+[![Specification](https://img.shields.io/badge/specification-live-blue)](https://lapismd.pages.retin.eu/terminal-host/)
+
 This repository preserves `lapis-terminal-service`, the private Deno-free Rust
 PTY engine used by native Lapis hosts. It owns process spawn, raw terminal I/O,
 bounded replay, session limits and process-group shutdown.

@@ -58,3 +58,5 @@ Fork PRs fail before source checkout rather than skipping the required job.
 Maintainers review the exact head and promote it to a same-repository branch/PR
 for full required validation; only that green PR may merge. Native Forgejo trust
 approval does not substitute for the promotion boundary (TH-ARCH-008).
+
+The README links the published specification with a badge.

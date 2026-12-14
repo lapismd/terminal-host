@@ -34,9 +34,9 @@ actions. `CARGO_INCREMENTAL=0` enables reusable compiler caching. Compilation
 uses the heavy runner class; Pages delivery uses the light class. No credentials
 are needed for local validation or public dependency downloads.
 
-Forgejo is the migration target for source and checks; main requires green PR
-checks and rejects direct pushes. GitHub Actions stays unchanged until the
-verified authority cutover. The retired npm version `0.1.0` is archived in the
+Forgejo is authoritative for source and checks; main requires green PR checks
+and rejects direct pushes, including administrators. GitHub is a one-way source
+mirror with Actions disabled; contribute through Forgejo PRs. The retired npm version `0.1.0` is archived in the
 [Forgejo package registry](https://code.ju.ma/lapismd/-/packages/npm/%40lapismd%2Fterminal-host).
 This private Rust workspace does not create new npm or crates.io releases.
 

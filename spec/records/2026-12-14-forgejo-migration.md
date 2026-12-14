@@ -29,7 +29,6 @@ Source baseline: `d6b52aa50d2b49c12df4338fc034fd4c030f6451`.
 - Hosted CI, exact PR check protection, cache dispatch and main Pages publication
   remain pending. GitHub authority/mirror cutover must follow these proofs.
 
-
 ## Repeated-suite repair
 
 A subsequent pinned-toolchain full run reproduced the float no-op failure.
@@ -49,3 +48,30 @@ Before: two distinct asynchronous-boundary failures, each one failing case in
 its complete Rex run. After: both exact targets pass; 60 complete Rex runs (1020
 cases) pass with zero failures, followed by the full 49-case workspace and all
 mise CI lanes. Production Rust code and transport contracts are unchanged.
+
+## Hosted and authority receipts
+
+- Forgejo PR #1 merged as `9927c49b3dcaec9da55d6b63b4181c47cc4087d2` after
+  run 4's exact required Rust PR check passed. The live shared doctor reports
+  zero local or protection findings, including administrators and push exceptions.
+- Manual run 5 proves the real workspace's cold/warm/changed-source cache behavior
+  (62 cold misses, 62 warm hits, 64 cumulative changed-source misses).
+- Main run 6 passes validation and Pages. Mise tools/downloads and Cargo downloads
+  restore; sccache reports 129 Rust hits, zero misses, 100% hit rate. Artifacts
+  round-trip with matching compressed bytes, checksum and extracted book tree.
+- Specification is live at https://lapismd.pages.retin.eu/terminal-host/ and its
+  source.json receipt matches the validated main commit. Pages ran on a light
+  server worker; compilation remains on the heavy class.
+- GitHub Actions was disabled before configuring the one-way push mirror. The
+  first sync was rejected by GitHub's former PR-only protection. Its mirror
+  account `stevejuma` now has a destination-only PR bypass; admin enforcement,
+  no-force-push and no-deletion settings remain. Authoritative Forgejo has no
+  direct-push exceptions. Mirror sync succeeds and GitHub main equals Forgejo.
+- The mirror reuses the authenticated GitHub CLI credential, backed up mode 0600
+  in the approved local credential fallback pending Lapis Notes vault import.
+  No credential values belong in source, artifacts or this record.
+- Local `origin` and `trunk()` now point to Forgejo; GitHub is named `github`.
+  The canonical working copy follows fetched main. No extra workspaces exist.
+- Current-source package publication is N/A: both Rust crates remain private.
+  Historical npm/release archival is verified independently; no Changesets or
+  retired runtime publication has been introduced.

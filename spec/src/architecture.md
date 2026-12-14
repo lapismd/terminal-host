@@ -30,8 +30,8 @@ test has obtained the stream ID from attach. See the
 The current Rust service stays private and is consumed through exact Forgejo Git
 revisions. The retired `@lapismd/terminal-host@0.1.0` package and existing tag are
 archival imports only; they do not create an npm or crates.io release pipeline.
-Rex client source is mirrored at the identical `8a230a7ef2e0b4eaebf446bfbbfc58256e906d9e`
-commit; only the Git host coordinate changes.
+The Forgejo migration preserved the original Rex Client Git revision. The
+multiplexer now pins the reviewed Forgejo revision `7e0263db7e9d80cb9f08238e788ab6a433e8c643`.
 
 | ID          | Requirement                                                                                                                                                                                                                                                                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

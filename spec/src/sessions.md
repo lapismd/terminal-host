@@ -3,6 +3,10 @@
 `lapis-terminal-service` owns bounded local PTY sessions for an admitted host
 root. The public Rust API carries raw bytes and caller-owned cursors.
 
+The shared Cargo lock pins both private Rust members. Rex Client is a dependency
+of the Rex provider member. The workspace tests both that provider and this PTY
+service against the resolved lock.
+
 ## Requirements
 
 | ID          | Requirement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |

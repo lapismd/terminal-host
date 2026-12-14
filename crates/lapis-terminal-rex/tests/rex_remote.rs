@@ -5,13 +5,20 @@
 use lapis_terminal_rex::{ClientInfo, RexProvider};
 use rex_client::{
     snapshot::{TAG_FINISH, encode_snapshot},
-    testkit::{FakeReply, FakeRex, FakeStreamEnd, FakeStreamScript},
+    testkit::{FakeReply, FakeRex, FakeStreamEnd, FakeStreamScript, FakeTransport},
+    transport::{OpenFuture, RexTransport},
 };
 use serde_json::{Value, json};
 use std::{
-    sync::{Arc, Mutex},
+    io,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
+
+use tokio::sync::watch;
 
 const SESSION: &str = "session:s";
 const LOCAL_TICKET: &str = "AQEBAQEBAQEBAQEBAQEBAQ";
@@ -58,14 +65,38 @@ fn script(token: u8, output: &[u8], end: FakeStreamEnd) -> FakeStreamScript {
     }
 }
 
+/// The provider opens its control socket first. Data sockets can be released
+/// separately so the test controls when an immediate close can reach it.
+struct FixtureTransport {
+    inner: FakeTransport,
+    control_opened: AtomicBool,
+    allow_data: watch::Receiver<bool>,
+}
+
+impl RexTransport for FixtureTransport {
+    fn open(&self) -> OpenFuture<'_> {
+        Box::pin(async move {
+            if self.control_opened.swap(true, Ordering::Relaxed) {
+                let mut allowed = self.allow_data.clone();
+                allowed
+                    .wait_for(|ready| *ready)
+                    .await
+                    .map_err(|_| io::Error::other("fixture dropped before data was released"))?;
+            }
+            self.inner.open().await
+        })
+    }
+}
+
 struct Fixture {
     rex: FakeRex,
     /// The view's revision and whether it holds the remote block.
     state: Arc<Mutex<(u64, bool)>>,
     provider: RexProvider,
+    allow_data: watch::Sender<bool>,
 }
 
-fn fixture(remote: FakeStreamScript) -> Fixture {
+fn fixture(remote: FakeStreamScript, allow_data_on_attach: bool) -> Fixture {
     let rex = FakeRex::new();
     let state = Arc::new(Mutex::new((3u64, true)));
     let current = state.clone();
@@ -91,15 +122,20 @@ fn fixture(remote: FakeStreamScript) -> Fixture {
     });
     rex.register_stream([1; 16], script(7, b"local", FakeStreamEnd::Hold));
     rex.register_stream([2; 16], remote);
-    let provider = RexProvider::with_transport(
-        Arc::new(rex.transport()),
-        ClientInfo::app("lapis-test", "0"),
-    )
-    .unwrap();
+    let (allow_data, gate) = watch::channel(allow_data_on_attach);
+    let transport = FixtureTransport {
+        inner: rex.transport(),
+        control_opened: AtomicBool::new(false),
+        allow_data: gate,
+    };
+    let provider =
+        RexProvider::with_transport(Arc::new(transport), ClientInfo::app("lapis-test", "0"))
+            .unwrap();
     Fixture {
         rex,
         state,
         provider,
+        allow_data,
     }
 }
 
@@ -146,7 +182,7 @@ fn change_view(f: &Fixture, revision: u64, remote: bool) {
 
 #[test]
 fn a_remote_terminal_block_streams_and_accepts_input() {
-    let f = fixture(script(8, b"remote$ ", FakeStreamEnd::Hold));
+    let f = fixture(script(8, b"remote$ ", FakeStreamEnd::Hold), true);
     let view = f.provider.attach(SESSION).unwrap();
     let local = &view.panes["block:1"];
     let remote = &view.panes["block:2"];
@@ -176,14 +212,20 @@ fn a_remote_terminal_block_streams_and_accepts_input() {
 
 #[test]
 fn a_block_without_a_data_source_falls_back_to_no_stream() {
-    let f = fixture(script(
-        8,
-        b"",
-        FakeStreamEnd::Close(1008, "data provider unavailable".into()),
-    ));
-    let cursor = f.provider.events(0, Duration::ZERO).cursor;
+    let f = fixture(
+        script(
+            8,
+            b"",
+            FakeStreamEnd::Close(1008, "data provider unavailable".into()),
+        ),
+        false,
+    );
     let view = f.provider.attach(SESSION).unwrap();
-    let stream = view.panes["block:2"].stream_id.unwrap();
+    let stream = view.panes["block:2"]
+        .stream_id
+        .expect("the remote terminal starts with a stream");
+    let cursor = f.provider.events(0, Duration::ZERO).cursor;
+    f.allow_data.send_replace(true);
     eventually("the pane to lose its stream", || {
         f.provider.view(SESSION).unwrap().panes["block:2"]
             .stream_id

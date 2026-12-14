@@ -58,3 +58,7 @@ The assertion must still reject every additional request caused by the no-op.
 Older-view event acceptance observes the new pane hydration event as well as
 its seeded screen before asserting silence for an outdated view (TH-REX-006,
 TH-REX-007, TH-REX-019). It must not discard unexpected events as a workaround.
+
+Unavailable-stream acceptance MUST hold the fixture's data connections until
+attach returns its initial stream ID (TH-REX-004). It then checks the view event,
+the old stream's invalidation, and recovery after the block leaves and returns.

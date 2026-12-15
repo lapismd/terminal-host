@@ -31,7 +31,7 @@ The current Rust service stays private and is consumed through exact Forgejo Git
 revisions. The retired `@lapismd/terminal-host@0.1.0` package and existing tag are
 archival imports only; they do not create an npm or crates.io release pipeline.
 The Forgejo migration preserved the original Rex Client Git revision. The
-multiplexer now pins the reviewed Forgejo revision `7e0263db7e9d80cb9f08238e788ab6a433e8c643`.
+multiplexer now pins the reviewed Forgejo revision `1fdeafe89b63a017ae553dfd5697958319a7941e`.
 
 | ID          | Requirement                                                                                                                                                                                                                                                                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

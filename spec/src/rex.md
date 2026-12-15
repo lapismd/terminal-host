@@ -49,8 +49,9 @@ stream through that server (TH-REX-004).
 Terminal program metadata requirements are in [Rex program metadata](rex-programs.md).
 
 The provider uses Rex Client from Forgejo and negotiates revisions 18 through
-22 for its session connection. The separate Rex Server enrollment crate belongs
-to native hosts and is outside this provider's dependency graph.
+22 for its session connection. The connected-socket verifier revision keeps
+these session operations on the same Rex Client revision as the separate
+enrollment crate. Native hosts own enrollment and peer signature policy.
 
 Command no-op acceptance MUST establish completion of fixture startup work before
 snapshotting all observed RPCs; background stream setup is not a command effect (TH-REX-013).

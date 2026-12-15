@@ -28,5 +28,6 @@ Per-launch command qualification: the two new `shell_command` cases initially fa
 
 Inherited-environment qualification: the new allowlist case failed before the change, printing the host-only `LAPIS_TEST_HOST_SECRET` value inside the shell; with `EnvInherit::Only` it is unset while the allowed and host-set variables remain, and `EnvInherit::All` keeps the previous behaviour.
 
-The Cargo lock now resolves the identical pinned Rex dependency from Forgejo.
-This source-host migration does not change PTY command, admission or replay semantics.
+The Cargo lock resolves the Rex provider's connected-socket verifier cohort
+from Forgejo. The shared workspace regression still exercises PTY commands,
+admission and replay against the same locked build.

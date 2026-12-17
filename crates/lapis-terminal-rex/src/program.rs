@@ -1,4 +1,4 @@
-//! What runs in each terminal and what it reports (TH-REX-017..TH-REX-020).
+//! What runs in each terminal and what it reports (TH-REX-017..TH-REX-020, TH-REX-022).
 //!
 //! Rex is the source of truth: the foreground process comes from its
 //! `process` method and `process_changed` event, and status from OSC 7501
@@ -178,6 +178,12 @@ pub struct MuxPaneProgram {
     /// Increases with every change across the provider's lifetime and across
     /// restarts. A consumer keeps the highest version it has seen.
     pub version: u64,
+    /// First shell observed in this block, independent of the foreground command.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shell_name: Option<String>,
+    /// First directory observed for that shell, relative to its Rex home when possible.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub directory_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub foreground: Option<MuxProcess>,
     /// The foreground process's ancestors, nearest first.
@@ -208,8 +214,74 @@ fn plain(text: &str, max: usize) -> String {
         .to_owned()
 }
 
+fn safe_label(value: &str) -> bool {
+    !value.chars().any(|c| {
+        c.is_control()
+            || matches!(c,
+        '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    })
+}
+
+fn shell_basename(value: &str) -> Option<String> {
+    let name = value
+        .trim_end_matches(['/', '\\'])
+        .rsplit(['/', '\\'])
+        .next()?;
+    if !safe_label(name) {
+        return None;
+    }
+    let name = name.trim();
+    if matches!(name, "" | "." | "..") || (name.len() == 2 && name.ends_with(':')) {
+        return None;
+    }
+    Some(name.chars().take(MAX_NAME).collect())
+}
+
+fn safe_path(value: &str) -> Option<&str> {
+    if !value.starts_with('/') || value.len() > 4096 || !safe_label(value) {
+        return None;
+    }
+    if value.split('/').any(|part| matches!(part, "." | "..")) {
+        return None;
+    }
+    let path = value.trim_end_matches('/');
+    Some(if path.is_empty() { "/" } else { path })
+}
+
+// Only the terminal's own Rex host knows its home. The local service may
+// run as another user or on another machine.
+fn display_path(path: &str, home: Option<&str>) -> String {
+    if let Some(home) = home {
+        if path == home {
+            return "~".into();
+        }
+        if let Some(rest) = path.strip_prefix(home.trim_end_matches('/'))
+            && rest.starts_with('/')
+        {
+            return format!("~{rest}");
+        }
+    }
+    path.to_owned()
+}
+
+// The child may be login on macOS. Events omit the child and report the
+// nearest ancestor first. Never substitute an arbitrary foreground command.
+fn shell_name(process: &ProcessInfo) -> Option<String> {
+    let name = shell_basename(&process.name)?;
+    let name = name.strip_prefix('-').unwrap_or(&name);
+    match name {
+        "sh" | "bash" | "zsh" | "fish" | "dash" | "ash" | "ksh" | "mksh" | "csh" | "tcsh"
+        | "nu" | "elvish" | "pwsh" | "xonsh" | "yash" | "osh" => Some(name.to_owned()),
+        _ => None,
+    }
+}
+
 #[derive(Default)]
 struct Entry {
+    shell_name: Option<String>,
+    shell_pid: Option<i64>,
+    opening_directory: Option<String>,
+    home: Option<String>,
     session_id: String,
     foreground: Option<MuxProcess>,
     ancestors: Vec<MuxProcess>,
@@ -228,9 +300,49 @@ struct Entry {
 }
 
 impl Entry {
+    fn observe_shell(
+        &mut self,
+        child: Option<&ProcessInfo>,
+        foreground: Option<&ProcessInfo>,
+        ancestors: &[ProcessInfo],
+    ) -> bool {
+        if self.opening_directory.is_some() {
+            return false;
+        }
+        let mut changed = false;
+        for process in child
+            .into_iter()
+            .chain(ancestors.iter().rev())
+            .chain(foreground)
+        {
+            let Some(name) = shell_name(process) else {
+                continue;
+            };
+            if let Some(known) = &self.shell_name {
+                if *known != name || self.shell_pid != Some(process.pid) {
+                    continue;
+                }
+            } else {
+                self.shell_name = Some(name);
+                self.shell_pid = Some(process.pid);
+                changed = true;
+            }
+            if let Some(directory) = process.cwd.as_deref().and_then(safe_path) {
+                self.opening_directory = Some(directory.to_owned());
+                return true;
+            }
+        }
+        changed
+    }
+
     fn snapshot(&self) -> MuxPaneProgram {
         MuxPaneProgram {
             version: self.version,
+            shell_name: self.shell_name.clone(),
+            directory_name: self
+                .opening_directory
+                .as_deref()
+                .map(|path| display_path(path, self.home.as_deref())),
             foreground: self.foreground.clone(),
             ancestors: self.ancestors.clone(),
             title: self.title.clone(),
@@ -323,9 +435,11 @@ impl Programs {
                     return None;
                 }
                 entry.process_seq = seq;
+                let shell_changed = entry.observe_shell(None, foreground.as_ref(), &ancestors);
                 let foreground = foreground.as_ref().map(MuxProcess::from);
                 let ancestors: Vec<MuxProcess> = ancestors.iter().map(Into::into).collect();
-                let changed = !entry.process_known
+                let changed = shell_changed
+                    || !entry.process_known
                     || entry.foreground != foreground
                     || entry.ancestors != ancestors;
                 entry.process_known = true;
@@ -397,6 +511,18 @@ impl Programs {
         {
             entry.process_seq = seq;
             entry.process_known = true;
+            if entry.home.is_none() {
+                entry.home = process
+                    .home
+                    .as_deref()
+                    .and_then(safe_path)
+                    .map(str::to_owned);
+            }
+            entry.observe_shell(
+                process.child.as_ref(),
+                process.foreground.as_ref(),
+                &process.ancestors,
+            );
             entry.foreground = process.foreground.as_ref().map(Into::into);
             entry.ancestors = process.ancestors.iter().map(Into::into).collect();
             entry.exit = process.last_exit.as_ref().map(Into::into);
@@ -457,6 +583,88 @@ impl Programs {
 mod tests {
     use super::*;
     use rex_client::methods::ProgramStatusRecord;
+
+    #[test]
+    fn shell_basename_rejects_unsafe_components() {
+        for value in [
+            "",
+            ".",
+            "/..",
+            "/",
+            "C:\\",
+            "/unsafe\nname",
+            "/\u{202e}name",
+            "/\u{200f}",
+        ] {
+            assert_eq!(shell_basename(value), None, "{value:?}");
+        }
+        assert_eq!(
+            shell_basename("C:\\Users\\alice\\Notes\\").as_deref(),
+            Some("Notes")
+        );
+        assert_eq!(
+            shell_basename(&"ø".repeat(300)).unwrap().chars().count(),
+            MAX_NAME
+        );
+    }
+
+    #[test]
+    fn paths_only_abbreviate_the_rex_home_at_a_directory_boundary() {
+        let home = Some("/home/user");
+        assert_eq!(display_path("/home/user", home), "~");
+        assert_eq!(display_path("/home/user/work", home), "~/work");
+        assert_eq!(display_path("/home/user2/work", home), "/home/user2/work");
+        assert_eq!(display_path("/home/user/work", None), "/home/user/work");
+        assert_eq!(display_path("/work", Some("/")), "~/work");
+        assert_eq!(safe_path("/"), Some("/"));
+        assert_eq!(safe_path("/a/b/"), Some("/a/b"));
+        for path in ["", "../foo", "/home/../work", "/bad\npath", "/\u{202e}/foo"] {
+            assert_eq!(safe_path(path), None);
+        }
+        assert_eq!(safe_path(&format!("/{}", "a".repeat(4096))), None);
+    }
+
+    #[test]
+    fn sparse_process_events_fill_only_missing_shell_metadata() {
+        let mut programs = Programs::default();
+        let event = |name: &str, cwd: Option<&str>| TerminalEvent::ProcessChanged {
+            generation: 1,
+            foreground: Some(
+                serde_json::from_value(serde_json::json!({
+                    "pid": 1, "name": name, "cwd": cwd
+                }))
+                .unwrap(),
+            ),
+            ancestors: vec![],
+        };
+        let first = programs
+            .apply_event("s", "b", 1, event("htop", Some("/no")))
+            .unwrap();
+        let wire = serde_json::to_value(first).unwrap();
+        assert!(wire.get("shellName").is_none());
+        assert!(wire.get("directoryName").is_none());
+        let shell = programs
+            .apply_event("s", "b", 2, event("fish", None))
+            .unwrap();
+        assert_eq!(shell.shell_name.as_deref(), Some("fish"));
+        assert_eq!(shell.directory_name, None);
+        assert!(
+            programs
+                .apply_event("s", "b", 1, event("fish", Some("/stale")))
+                .is_none()
+        );
+        let ready = programs
+            .apply_event("s", "b", 3, event("fish", Some("/private/launch")))
+            .unwrap();
+        assert!(ready.version > shell.version);
+        assert_eq!(ready.directory_name.as_deref(), Some("/private/launch"));
+        assert!(
+            programs
+                .apply_event("s", "b", 4, event("fish", Some("/later")))
+                .is_none()
+        );
+        assert_eq!(programs.get("b").unwrap(), ready);
+    }
 
     fn record(state: &str) -> ProgramStatusRecord {
         ProgramStatusRecord {

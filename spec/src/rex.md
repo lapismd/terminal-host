@@ -14,8 +14,8 @@ Rex methods and publishes each newer view; it never edits a layout locally.
 Pane output is exposed with the same cursor-based reads as `PtyService`.
 
 Rex is also the source of truth for what runs in each terminal: its
-foreground process inspection and the OSC 7501 Program Status Protocol. The
-provider passes those facts on per pane (TH-REX-017..TH-REX-020); it inspects
+shell and foreground process inspection and the OSC 7501 Program Status Protocol. The
+provider passes those facts on per pane (TH-REX-017..TH-REX-020, TH-REX-022); it inspects
 no OS processes, parses no screens and reads no output for them. Resolving an
 application, an icon, or a window's activity is the plugin's job.
 

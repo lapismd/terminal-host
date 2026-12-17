@@ -30,7 +30,10 @@ same Jujutsu change.
 
 The existing table contracts retain their authored prose and do not adopt a new
 word/sentence limit during infrastructure migration. Source CI remains Rust-only;
-external Node CLI tooling is provisioned through checksum-locked mise. The normal
+external Node CLI tooling is provisioned through checksum-locked mise. For
+a cold install, set `NPM_CONFIG_USERCONFIG="$PWD/.npmrc"` before running
+`mise run setup` so the validator resolves from the scoped Forgejo registry.
+The normal
 Rust-only audit still forbids retired implementation and publication paths.
 Protected areas now include `.forgejo/workflows`, mise/rust-toolchain locks,
 JSON validator configuration, scoped tooling registry config and `ci` helpers.

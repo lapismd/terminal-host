@@ -42,7 +42,7 @@ fn process(name: &str, script: Option<&str>) -> Value {
     }
     json!({"last_exit": null, "child": {"pid": 1, "user_id": 0, "name": "login"},
            "foreground": foreground,
-           "ancestors": [{"pid": 10, "user_id": 501, "name": "zsh", "argv0": "-zsh"}], "home": "/h"})
+           "ancestors": [{"pid": 10, "user_id": 501, "name": "zsh", "argv0": "-zsh", "cwd": "/private/home/my project/"}], "home": "/h"})
 }
 
 fn record(state: &str, kind: Option<&str>, msg: &str) -> Value {
@@ -185,6 +185,9 @@ fn attaching_hydrates_each_terminal_independently() {
     assert_eq!(json["program"]["foreground"]["path"], "/usr/bin/node");
     assert!(json["program"]["foreground"].get("cwd").is_none());
     assert!(json["program"].get("exit").is_none());
+    assert_eq!(json["program"]["shellName"], "zsh");
+    assert_eq!(json["program"]["directoryName"], "/private/home/my project");
+    assert!(json["program"]["ancestors"][0].get("cwd").is_none());
     // Each block is read once on this connection.
     f.provider.view(SESSION).unwrap();
     assert_eq!(method_calls(&f.rex, "process"), 2);
@@ -356,4 +359,61 @@ fn a_reconnect_reads_every_program_again() {
             .as_ref()
             .is_some_and(|p| p.statuses.len() == 1)
     });
+}
+
+#[test]
+fn shell_names_survive_program_events_and_reconnect() {
+    let f = fixture(Some(Box::new(|method, payload| {
+        (method == "block.method" && payload["method"] == "process").then(|| {
+            FakeReply::Ok(json!({
+                "child": {"pid": 1, "name": "/bin/bash", "cwd": "/private/alice/work/Notes",
+                    "argv0": "do not display"},
+                "home": "/private/alice",
+                "foreground": {"pid": 2, "name": "htop", "cwd": "/different/folder"}
+            }))
+        })
+    })));
+    let view = f.provider.attach(SESSION).unwrap();
+    let check = |program: &MuxPaneProgram| {
+        let wire = serde_json::to_value(program).unwrap();
+        assert_eq!(wire["shellName"], "bash");
+        assert_eq!(wire["directoryName"], "~/work/Notes");
+        assert!(!wire.to_string().contains("/private/alice"));
+        assert!(!wire.to_string().contains("do not display"));
+    };
+    check(view.panes["block:1"].program.as_ref().unwrap());
+    let cursor = f.provider.events(0, Duration::ZERO).cursor;
+    f.rex.emit_event(block_event(
+        SESSION,
+        "block:1",
+        "process_changed",
+        json!({"generation": 2, "foreground": {"pid": 1, "name": "bash", "cwd": "/new/place"}}),
+    ));
+    eventually("shell event", || {
+        latest(&f.provider, cursor, "block:1")
+            .is_some_and(|p| p.foreground.is_some_and(|fg| fg.name == "bash"))
+    });
+    let event = program_event(&f.provider, cursor, "block:1").unwrap();
+    assert_eq!(event.revision, view.revision);
+    check(&event.program.unwrap());
+    check(&latest(&f.provider, cursor, "block:1").unwrap());
+    let sessions = f.provider.list_sessions().unwrap();
+    check(
+        &sessions
+            .iter()
+            .find(|s| s.session_id == SESSION)
+            .unwrap()
+            .programs["block:1"],
+    );
+    let calls = method_calls(&f.rex, "process");
+    f.rex.drop_controls();
+    eventually("hydrated after reconnect", || {
+        method_calls(&f.rex, "process") > calls
+    });
+    check(
+        f.provider.view(SESSION).unwrap().panes["block:1"]
+            .program
+            .as_ref()
+            .unwrap(),
+    );
 }

@@ -40,8 +40,9 @@ multiplexer now pins the reviewed Forgejo revision `1fdeafe89b63a017ae553dfd5697
 | TH-ARCH-008 | Forgejo MUST become authoritative through protected-main PR merges requiring successful named checks and rejecting direct pushes, including admins; conflict-free outdated PRs MAY merge after checks pass. GitHub Actions MUST be disabled before a one-way source mirror is enabled.                                                                  |
 | TH-ARCH-009 | A validated main specification MUST publish to the existing Forgejo Pages service at `https://lapismd.pages.retin.eu/terminal-host/`, preserve source identity and reject stale main artifacts. PR validation MUST retain and verify a single archived book without publishing.                                                                         |
 
-Node and the Deno-free spec-validator CLI are external build tools, not restored
-JavaScript product source or npm packaging. JSON configuration preserves this
+Node and the Deno-free spec-validator 0.2.3 CLI are external build tools, not restored
+JavaScript product source or npm packaging. CI selects the repository's scoped
+Forgejo registry before mise resolves the validator's locked package. JSON configuration preserves this
 repository's table requirement profile, normative IDs and exactly-one verification
 rows; historical prose is not reformatted into a different requirement family.
 

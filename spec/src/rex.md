@@ -11,6 +11,9 @@ plugin renders (plugin requirements LPT-019 to LPT-029).
 
 Rex stays the source of truth for layout. The provider turns host commands into
 Rex methods and publishes each newer view; it never edits a layout locally.
+A layout snapshot and a program snapshot are independent. During attach, view
+mapping and refresh the provider must release one mutex before taking the other
+(TH-REX-002). Otherwise those paths can block both runtime threads indefinitely.
 Pane output is exposed with the same cursor-based reads as `PtyService`.
 
 Rex is also the source of truth for what runs in each terminal: its

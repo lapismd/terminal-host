@@ -6,6 +6,8 @@
 //! Tokio runtime and the caller's thread waits for the result. Call it from
 //! blocking code (for example `spawn_blocking`), not from an async task.
 mod events;
+#[cfg(test)]
+mod lock_tests;
 mod model;
 mod program;
 mod replay;
@@ -153,8 +155,8 @@ struct Inner {
     /// Wakes multi-pane output readers (TH-REX-015).
     output: Arc<Signal>,
     closed: AtomicBool,
-    /// What runs in each terminal (TH-REX-017). Lock after `state`, never
-    /// before it.
+    /// What runs in each terminal (TH-REX-017). Never hold this lock and
+    /// `state` together. Attach and refresh can run on different workers.
     programs: Mutex<Programs>,
     /// Which program methods this server has; reset on reconnect.
     supports: Mutex<Supports>,
@@ -181,6 +183,8 @@ impl Default for Supports {
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    #[cfg(test)]
+    lock_tests::probe(mutex);
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -961,11 +965,25 @@ impl Inner {
     }
 
     fn mapped(&self, session_id: &str) -> io::Result<MuxSessionView> {
+        let mut view = self.layout_snapshot(session_id)?;
+        self.populate_programs(&mut view);
+        Ok(view)
+    }
+
+    fn populate_programs(&self, view: &mut MuxSessionView) {
+        let programs = lock(&self.programs);
+        for (pane_id, pane) in &mut view.panes {
+            if matches!(pane.kind, MuxPaneKind::Terminal) {
+                pane.program = programs.get(pane_id);
+            }
+        }
+    }
+
+    fn layout_snapshot(&self, session_id: &str) -> io::Result<MuxSessionView> {
         let state = lock(&self.state);
         let mirror = state.sessions.get(session_id).ok_or_else(|| {
             io::Error::new(io::ErrorKind::NotFound, "Rex session is not attached")
         })?;
-        let programs = lock(&self.programs);
         Ok(map_view(
             &mirror.view,
             &PaneContext {
@@ -973,7 +991,6 @@ impl Inner {
                 host_id: state.host_id.as_deref(),
                 streams: &mirror.streams,
                 sizes: &mirror.sizes,
-                programs: &programs,
             },
         ))
     }
@@ -1164,17 +1181,10 @@ impl Inner {
         let _ = self.refresh(session_id, false).await;
         // The view is taken before hydrating so its streams are the ones the
         // attach opened; programs read meanwhile are added to it.
-        let mut view = self.mapped(session_id)?;
+        let mut view = self.layout_snapshot(session_id)?;
         let terminals = self.mirrored_terminals(session_id);
         self.hydrate(session_id, terminals).await;
-        let programs = lock(&self.programs);
-        for (pane_id, pane) in &mut view.panes {
-            if pane.program.is_some() || !matches!(pane.kind, MuxPaneKind::Terminal) {
-                continue;
-            }
-            pane.program = programs.get(pane_id);
-        }
-        drop(programs);
+        self.populate_programs(&mut view);
         Ok(view)
     }
 
@@ -1217,9 +1227,10 @@ impl Inner {
                 .await;
         }
         self.publish(session_id, revision, false);
+        let terminals = self.mirrored_terminals(session_id);
         let fresh: Vec<String> = {
             let programs = lock(&self.programs);
-            self.mirrored_terminals(session_id)
+            terminals
                 .into_iter()
                 .filter(|block_id| !programs.is_hydrated(block_id))
                 .collect()

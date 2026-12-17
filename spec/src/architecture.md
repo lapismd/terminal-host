@@ -21,6 +21,9 @@ retired npm, Deno, CLI, WebSocket or browser-client surfaces.
 | TH-ARCH-004 | Pull requests and main pushes MUST run the Rust-only source audit, formatting, Clippy with warnings denied, workspace tests, workspace build and mdBook build.                                                                                                                                       |
 | TH-ARCH-005 | `crates/lapis-terminal-rex/**` MUST remain a private crate (`publish = false`) that depends on `rex-client` by exact Git revision and on no retired surface. It MUST own only Rex session mirroring, pane streams and replay; admission, transport and presentation stay with hosts and plugins.     |
 
+The provider tracks the terminal's reported home separately from the sequence
+of foreground changes. Only a process reply supplies the home (TH-REX-022).
+
 Rex provider acceptance checks both lock directions during attach and refresh.
 The mirror and per-pane programs must never be locked together (TH-REX-002).
 

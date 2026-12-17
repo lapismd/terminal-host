@@ -506,18 +506,22 @@ impl Programs {
         let before = entry.snapshot();
         entry.hydrated = true;
         entry.status_unsupported = hydration.status_unsupported;
+        // Only the process method carries home. A newer process_changed
+        // supersedes the foreground snapshot but cannot supersede this fact.
+        if entry.home.is_none()
+            && let Some((_, process)) = &hydration.process
+        {
+            entry.home = process
+                .home
+                .as_deref()
+                .and_then(safe_path)
+                .map(str::to_owned);
+        }
         if let Some((seq, process)) = hydration.process
             && seq >= entry.process_seq
         {
             entry.process_seq = seq;
             entry.process_known = true;
-            if entry.home.is_none() {
-                entry.home = process
-                    .home
-                    .as_deref()
-                    .and_then(safe_path)
-                    .map(str::to_owned);
-            }
             entry.observe_shell(
                 process.child.as_ref(),
                 process.foreground.as_ref(),
@@ -664,6 +668,41 @@ mod tests {
                 .is_none()
         );
         assert_eq!(programs.get("b").unwrap(), ready);
+    }
+
+    #[test]
+    fn older_process_reply_can_supply_home_without_replacing_foreground() {
+        let mut programs = Programs::default();
+        let event = TerminalEvent::ProcessChanged {
+            generation: 1,
+            foreground: Some(
+                serde_json::from_value(serde_json::json!({
+                    "pid": 4, "name": "zsh", "cwd": "/home/me/work"
+                }))
+                .unwrap(),
+            ),
+            ancestors: vec![],
+        };
+        let first = programs.apply_event("s", "b", 5, event).unwrap();
+        assert_eq!(first.directory_name.as_deref(), Some("/home/me/work"));
+        let hydration = || Hydration {
+            process: Some((
+                4,
+                serde_json::from_value(serde_json::json!({
+                    "home": "/home/me",
+                    "foreground": {"pid": 5, "name": "htop", "cwd": "/elsewhere"}
+                }))
+                .unwrap(),
+            )),
+            statuses: None,
+            title: None,
+            status_unsupported: false,
+        };
+        let updated = programs.apply_hydration("s", "b", hydration()).unwrap();
+        assert!(updated.version > first.version);
+        assert_eq!(updated.directory_name.as_deref(), Some("~/work"));
+        assert_eq!(updated.foreground, first.foreground);
+        assert!(programs.apply_hydration("s", "b", hydration()).is_none());
     }
 
     fn record(state: &str) -> ProgramStatusRecord {

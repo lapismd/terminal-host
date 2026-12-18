@@ -861,3 +861,56 @@ fn window_move_capability_follows_the_control_revision() {
         f.rex.hellos().len() >= 2 && !f.provider.supports_window_moves()
     });
 }
+
+#[test]
+fn admitted_shell_applies_only_to_the_requested_layout() {
+    use lapis_terminal_service::{EnvInherit, ShellCommand};
+    let f = fixture(script(b"", FakeStreamEnd::Hold, None));
+    let mut shell = ShellCommand::login_interactive(std::path::Path::new("/bin/bash"));
+    shell.env.push(("COLORTERM".into(), "truecolor".into()));
+    let options = MuxCreateSession {
+        label: None,
+        cwd: Some("/work dir".into()),
+        size: None,
+    };
+    f.provider
+        .create_session_with_shell(&options, Some(&shell))
+        .unwrap();
+    f.provider.attach(SESSION).unwrap();
+    f.provider
+        .new_window_with_shell(SESSION, None, Some(&shell))
+        .unwrap();
+    f.provider
+        .split_with_shell(
+            SESSION,
+            "block:1",
+            MuxDirection::Row,
+            MuxSplitSide::After,
+            None,
+            Some(&shell),
+        )
+        .unwrap();
+    f.provider.new_window(SESSION, None).unwrap();
+    shell.inherit = EnvInherit::Only(vec![]);
+    assert!(
+        f.provider
+            .new_window_with_shell(SESSION, None, Some(&shell))
+            .is_err()
+    );
+    let calls = methods(&f.rex);
+    let layouts: Vec<_> = calls
+        .iter()
+        .filter_map(|(name, args)| match name.as_str() {
+            "session.create" => Some(&args["initial_windows"][0]["layout"]["block"]),
+            "session.new_window" | "session.new_split" => Some(&args["layout"]["block"]),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(layouts.len(), 4);
+    let mut expected = json!({"shell":"/bin/bash","args":["-il"],"env":{"COLORTERM":"truecolor"}});
+    assert_eq!(layouts[1]["options"], expected);
+    assert_eq!(layouts[2]["options"], expected);
+    expected["cwd"] = "/work dir".into();
+    assert_eq!(layouts[0]["options"], expected);
+    assert!(layouts[3].get("options").is_none());
+}

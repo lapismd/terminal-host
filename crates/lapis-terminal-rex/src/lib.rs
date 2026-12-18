@@ -26,6 +26,7 @@ pub use program::{
 pub use rex_client::{ClientInfo, RexTransport, SocketPolicy, UnixTransport};
 
 use events::EventLog;
+use lapis_terminal_service::{EnvInherit, ShellCommand};
 use model::{PaneContext, map_view};
 use program::{Hydration, Programs};
 use replay::{Replay, Signal};
@@ -72,6 +73,38 @@ const DEFAULT_FLOAT: MuxRect = MuxRect {
 fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
 }
+/// Only the overrides explicitly supplied by the host cross the Rex boundary.
+/// A caller requesting an empty or filtered environment must use a local PTY.
+fn shell_layout(cwd: Option<&str>, shell: Option<&ShellCommand>) -> io::Result<LayoutSpec> {
+    let Some(shell) = shell else {
+        return Ok(cwd.map_or_else(LayoutSpec::shell, LayoutSpec::shell_in));
+    };
+    if !shell.program.is_absolute() || shell.inherit != EnvInherit::All {
+        return Err(invalid("Unsupported Rex shell policy"));
+    }
+    fn text(value: &std::ffi::OsStr) -> io::Result<&str> {
+        value
+            .to_str()
+            .ok_or_else(|| invalid("Rex shell settings must be UTF-8"))
+    }
+    let args = shell
+        .args
+        .iter()
+        .map(|arg| text(arg))
+        .collect::<io::Result<Vec<_>>>()?;
+    let env = shell
+        .env
+        .iter()
+        .map(|(name, value)| Ok((text(name)?, text(value)?)))
+        .collect::<io::Result<Vec<_>>>()?;
+    Ok(LayoutSpec::shell_with(
+        cwd,
+        text(shell.program.as_os_str())?,
+        &args,
+        &env,
+    ))
+}
+
 fn unavailable() -> io::Error {
     io::Error::new(io::ErrorKind::NotConnected, "Rex unavailable")
 }
@@ -349,14 +382,20 @@ impl RexProvider {
 
     /// Creates a session with one shell window (TH-REX-014).
     pub fn create_session(&self, options: &MuxCreateSession) -> io::Result<MuxSessionSummary> {
+        self.create_session_with_shell(options, None)
+    }
+
+    /// Use a shell admitted by the local host for this session's first window.
+    pub fn create_session_with_shell(
+        &self,
+        options: &MuxCreateSession,
+        shell: Option<&ShellCommand>,
+    ) -> io::Result<MuxSessionSummary> {
         if let Some(size) = options.size {
             check_size(size.cols, size.rows)?;
         }
         let control = self.control()?;
-        let layout = match &options.cwd {
-            Some(cwd) => LayoutSpec::shell_in(cwd.clone()),
-            None => LayoutSpec::shell(),
-        };
+        let layout = shell_layout(options.cwd.as_deref(), shell)?;
         let args = CreateSession {
             label: options.label.clone(),
             initial_windows: vec![InitialWindow {
@@ -425,11 +464,21 @@ impl RexProvider {
     }
 
     pub fn new_window(&self, session_id: &str, label: Option<&str>) -> io::Result<String> {
+        self.new_window_with_shell(session_id, label, None)
+    }
+
+    /// Use a shell admitted by the local host for this window.
+    pub fn new_window_with_shell(
+        &self,
+        session_id: &str,
+        label: Option<&str>,
+        shell: Option<&ShellCommand>,
+    ) -> io::Result<String> {
         let control = self.mirrored(session_id)?;
         let args = NewWindow {
             session_id: session_id.to_owned(),
             window_label: label.map(str::to_owned),
-            layout: LayoutSpec::shell(),
+            layout: shell_layout(None, shell)?,
             focus: Some(true),
         };
         self.run(async move {
@@ -534,6 +583,19 @@ impl RexProvider {
         side: MuxSplitSide,
         ratio: Option<f64>,
     ) -> io::Result<String> {
+        self.split_with_shell(session_id, anchor_pane_id, direction, side, ratio, None)
+    }
+
+    /// Use a shell admitted by the local host for this split.
+    pub fn split_with_shell(
+        &self,
+        session_id: &str,
+        anchor_pane_id: &str,
+        direction: MuxDirection,
+        side: MuxSplitSide,
+        ratio: Option<f64>,
+        shell: Option<&ShellCommand>,
+    ) -> io::Result<String> {
         if ratio.is_some_and(|ratio| !(ratio > 0.0 && ratio < 1.0)) {
             return Err(invalid("Split ratio must be between 0 and 1"));
         }
@@ -544,7 +606,7 @@ impl RexProvider {
             direction: split_direction(direction),
             side: split_side(side),
             ratio,
-            layout: LayoutSpec::shell(),
+            layout: shell_layout(None, shell)?,
             focus: true,
         };
         self.run(async move {

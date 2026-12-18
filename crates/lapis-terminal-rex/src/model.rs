@@ -1,6 +1,6 @@
 //! The provider-neutral mux model the terminal plugin renders (LPT-019),
 //! and its mapping from a Rex session view (TH-REX-003, TH-REX-004).
-use crate::program::{MuxPaneProgram, Programs};
+use crate::program::MuxPaneProgram;
 use rex_client::view::{BlockInfo, Direction, LayerKind, LayoutNode, Rect, SessionView};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
@@ -206,7 +206,6 @@ pub(crate) struct PaneContext<'a> {
     pub host_id: Option<&'a str>,
     pub streams: &'a HashMap<String, Uuid>,
     pub sizes: &'a HashMap<String, MuxSize>,
-    pub programs: &'a Programs,
 }
 
 impl PaneContext<'_> {
@@ -240,9 +239,8 @@ impl PaneContext<'_> {
             remote: self.is_remote(block),
             ownership: self.ownership(block),
             size: self.sizes.get(&block.block_id).copied(),
-            program: terminal
-                .then(|| self.programs.get(&block.block_id))
-                .flatten(),
+            // Joined after the layout snapshot releases the mirror lock.
+            program: None,
         }
     }
 }

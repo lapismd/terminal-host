@@ -417,3 +417,44 @@ fn shell_names_survive_program_events_and_reconnect() {
             .unwrap(),
     );
 }
+
+#[test]
+fn attach_returns_the_hydrated_program_after_an_early_shell_event() {
+    let f = fixture(Some(Box::new(|method, payload| {
+        (method == "block.method" && payload["method"] == "process").then(|| {
+            FakeReply::Ok(json!({
+                "home": "/Users/remote",
+                "child": {"pid": 1, "name": "zsh"},
+                "foreground": {"pid": 2, "name": "htop"}
+            }))
+        })
+    })));
+    let cursor = f.provider.events(0, Duration::ZERO).cursor;
+    f.rex.emit_event(block_event(
+        SESSION, "block:1", "process_changed",
+        json!({"generation": 1, "foreground": {"pid": 1, "name": "zsh", "cwd": "/Users/remote/.codex/work"}}),
+    ));
+    eventually("early shell event", || {
+        latest(&f.provider, cursor, "block:1").is_some()
+    });
+    let early = latest(&f.provider, cursor, "block:1").unwrap();
+    assert_eq!(
+        early.directory_name.as_deref(),
+        Some("/Users/remote/.codex/work")
+    );
+    let view = f.provider.attach(SESSION).unwrap();
+    let program = view.panes["block:1"].program.as_ref().unwrap();
+    assert!(program.version > early.version);
+    assert_eq!(program.directory_name.as_deref(), Some("~/.codex/work"));
+    assert_eq!(program.foreground.as_ref().unwrap().name, "htop");
+    assert_eq!(
+        latest(&f.provider, cursor, "block:1").as_ref(),
+        Some(program)
+    );
+    assert_eq!(
+        f.provider.attach(SESSION).unwrap().panes["block:1"]
+            .program
+            .as_ref(),
+        Some(program)
+    );
+}

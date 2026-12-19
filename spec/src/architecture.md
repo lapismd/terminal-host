@@ -73,3 +73,9 @@ for full required validation; only that green PR may merge. Native Forgejo trust
 approval does not substitute for the promotion boundary (TH-ARCH-008).
 
 The README links the published specification with a badge.
+
+Rust validation uses the shared `rust-cache` action from release-tools 0.11.0.
+It reads and writes compiler objects in the organization's shared S3-compatible
+store when the store settings are present. Without them, or when the store is
+unreachable, the job uses the runner-local archive, which only `main` saves. The
+store changes build time only; required checks and their results are unchanged.

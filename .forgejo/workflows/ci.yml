@@ -34,12 +34,18 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@9f43e8030af4aedf3551080280116192b19717cb
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@741e9d07e73e763ca0a271b93e634322d4463445
         with:
           pnpm: "false"
           install: "false"
           initialize-jj: "true"
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/rust-cache@9f43e8030af4aedf3551080280116192b19717cb
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/rust-cache@741e9d07e73e763ca0a271b93e634322d4463445
+        with:
+          save: ${{ github.ref == 'refs/heads/main' }}
+          s3-bucket: ${{ vars.LAPIS_SCCACHE_BUCKET }}
+          s3-endpoint: ${{ vars.LAPIS_SCCACHE_ENDPOINT }}
+          s3-access-key-id: ${{ secrets.LAPIS_SCCACHE_ACCESS_KEY_ID }}
+          s3-secret-access-key: ${{ secrets.LAPIS_SCCACHE_SECRET_ACCESS_KEY }}
       - name: Fetch locked Cargo dependencies
         run: mise run install
       - name: Rust-only audit, formatting and Clippy

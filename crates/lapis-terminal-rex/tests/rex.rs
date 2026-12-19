@@ -81,6 +81,10 @@ fn script(output: &[u8], end: FakeStreamEnd, drop_after: Option<usize>) -> FakeS
 }
 
 fn fixture(stream: FakeStreamScript) -> Fixture {
+    fixture_with_authority(stream, None)
+}
+
+fn fixture_with_authority(stream: FakeStreamScript, authority: Option<&str>) -> Fixture {
     let rex = FakeRex::new();
     let revision = Arc::new(Mutex::new((3u64, false)));
     let current = revision.clone();
@@ -120,7 +124,7 @@ fn fixture(stream: FakeStreamScript) -> Fixture {
         },
     );
     let provider = RexProvider::with_transport(
-        Arc::new(rex.transport()),
+        Arc::new(rex.transport().with_websocket_authority(authority)),
         ClientInfo::app("lapis-test", "0"),
     )
     .unwrap();
@@ -913,4 +917,18 @@ fn admitted_shell_applies_only_to_the_requested_layout() {
     expected["cwd"] = "/work dir".into();
     assert_eq!(layouts[0]["options"], expected);
     assert!(layouts[3].get("options").is_none());
+}
+
+#[test]
+fn control_and_pane_use_the_same_admitted_authority() {
+    let host = "machine.test.ts.net";
+    let f = fixture_with_authority(script(b"live", FakeStreamEnd::Hold, None), Some(host));
+    let view = f.provider.attach(SESSION).unwrap();
+    let stream = view.panes["block:1"].stream_id.unwrap();
+    assert_eq!(read_all(&f.provider, stream, 12), b"\x1bcSCREENlive");
+    let upgrades = f.rex.upgrades();
+    for path in [rex_client::CONTROL_PATH, rex_client::DATA_PATH] {
+        assert!(upgrades.contains(&(path.to_owned(), host.to_owned())));
+    }
+    assert!(upgrades.iter().all(|(_, authority)| authority == host));
 }

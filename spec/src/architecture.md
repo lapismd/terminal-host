@@ -5,7 +5,9 @@ The repository preserves one private Rust workspace with the
 provider. Native hosts consume it through an
 exact Git revision. The crate owns PTY process and replay mechanics; callers
 own authentication, vault admission, transport, workspace policy and terminal
-presentation.
+presentation. The provider accepts host-authenticated streams through
+`RexProvider::with_transport` (TH-REX-001). Native hosts which also use the
+separate enrollment crate pin both crates to the same Rex Client revision.
 
 Historical npm tarballs, integrity data, the changelog and Git history remain
 available. Current source does not build, publish, download or launch the

@@ -1,6 +1,7 @@
 //! Mirrors sessions from a Rex Server into the provider-neutral mux model the
 //! Lapis terminal plugin renders. The server is local, or on another machine
-//! behind the local end of an SSH forward. Admission belongs to hosts.
+//! behind the local end of an SSH forward. A host can also inject an authenticated
+//! tailnet transport. Admission belongs to hosts.
 //!
 //! The API is synchronous, like `PtyService`: calls run on a provider-owned
 //! Tokio runtime and the caller's thread waits for the result. Call it from
@@ -267,7 +268,9 @@ impl RexProvider {
         })
     }
 
-    /// Connects through any transport; tests use `rex-client`'s fake server.
+    /// Use the same admitted transport for control, pane streams and reconnects.
+    /// The caller authenticates remote peers and supplies the TLS hostname
+    /// through the transport. Tests use the Rex Client in-memory server.
     pub fn with_transport(
         transport: Arc<dyn RexTransport>,
         client: ClientInfo,

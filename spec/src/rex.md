@@ -5,7 +5,8 @@ closed-source terminal multiplexer by Superlogical). The server is local, or
 on another machine behind the local end of an operator-run SSH forward
 (`ssh -N -o StreamLocalBindUnlink=yes -L local.sock:remote.sock user@host`).
 A native host can instead inject an authenticated TLS transport to a
-tailnet server. The host admits the endpoint and creates each secured stream.
+tailnet server. The host admits the endpoint, creates each secured stream and owns any
+separate local enrollment operations.
 The provider uses that transport for both control and pane traffic.
 The `rex-client` crate handles the wire protocol. The provider presents
 Rex sessions, windows, split layouts,

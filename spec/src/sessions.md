@@ -5,7 +5,7 @@ root. The public Rust API carries raw bytes and caller-owned cursors.
 
 The shared Cargo lock pins both private Rust members. Rex Client is a dependency
 of the Rex provider member and supplies its transport interface. The workspace
-tests both that provider and this PTY service against the resolved lock.
+tests the provider and PTY service together against that locked revision.
 The provider accepts the same host-approved `ShellCommand` for explicit
 local launches (TH-REX-014). It cannot restrict which variables Rex inherits
 from its own server.

@@ -52,3 +52,6 @@ the required-check gate. A skipped job is not validation; approved source is
 promoted to a same-repository PR and checked in full (TH-ARCH-008).
 
 The README carries the Forgejo CI and published specification badges.
+
+Rust validation uses the shared compiler store described in the architecture
+chapter. It changes build time only, not the required checks.

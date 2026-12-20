@@ -79,3 +79,5 @@ The Rex client dependency is pinned to a released source commit. Provider tests 
 The Rex provider shares the Terminal Host release version with the PTY service.
 For packaged builds, Cargo resolves the published PTY service and Rex Client
 from the LapisMD Forgejo Cargo registry.
+
+The source workspace pins Rex Client to the qualified `rex-client@0.1.1` release.

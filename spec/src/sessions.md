@@ -39,3 +39,5 @@ The workspace lockfile records the pinned Rex Client source release used by the 
 
 The PTY service publishes to the LapisMD Cargo registry before the Rex provider
 at their shared Terminal Host release version.
+
+Terminal Host 0.1.3 carries the qualified Rex Client 0.1.1 source pin.

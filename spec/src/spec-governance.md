@@ -71,3 +71,5 @@ protected main.
 
 A Changesets preview with no pending release note emits the current version and
 an empty list of consumed notes.
+
+Changesets records the Rex Client source pin update in Terminal Host 0.1.3.

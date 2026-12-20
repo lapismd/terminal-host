@@ -40,7 +40,7 @@ archival imports only; they do not create an npm or crates.io release pipeline.
 Stable `terminal-host@<version>` Forgejo releases identify qualified commits for both
 crates at their shared Cargo version. Publish the source tag after the
 exact protected-main commit passes Rust and specification validation. Consumers
-pin the resolved revision. The Rex provider uses Rex Client `rex-client@0.1.0`.
+pin the resolved revision. The Rex provider uses Rex Client `rex-client@0.1.1`.
 
 | ID          | Requirement                                                                                                                                                                                                                                                                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -68,3 +68,6 @@ next Cargo manifests, lockfile and changelog for the version pull request.
 The Rust-only audit still rejects a root npm manifest and tracked JavaScript
 or TypeScript. Publish the eventual repository-scoped tag from qualified
 protected main.
+
+A Changesets preview with no pending release note emits the current version and
+an empty list of consumed notes.

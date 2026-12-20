@@ -29,7 +29,9 @@ writeFileSync(process.argv[2] + "/package.json", JSON.stringify({
   name: "@lapismd/terminal-host", version, private: true
 }));
 NODE
-(cd "$package" && "$tool/node_modules/.bin/changeset" version)
+if [ -n "$(find .changeset -type f -name '*.md' ! -name README.md)" ]; then
+  (cd "$package" && "$tool/node_modules/.bin/changeset" version)
+fi
 node --input-type=module - "$package" "$output" <<'NODE'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

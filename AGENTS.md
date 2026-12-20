@@ -1,6 +1,6 @@
 # Terminal Host agent guide
 
-This repository preserves the private Rust PTY service consumed by native
+This repository preserves the Rust PTY service consumed by native
 Lapis hosts. The former Deno, npm, CLI, WebSocket and download surfaces are
 retired and must not be restored.
 
@@ -11,8 +11,8 @@ retired and must not be restored.
 - `crates/lapis-terminal-rex/**` mirrors a local Rex Server into the plugin's
   provider-neutral mux model. Rex wire protocol belongs to the `rex-client`
   repository; bump its pinned Git revision instead of copying protocol code.
-- The crate remains private (`publish = false`) and consumers pin exact Git
-  revisions.
+- The crates publish to the public LapisMD Cargo registry. Existing native hosts
+  pin exact Git revisions.
 - Hosts own authentication, vault admission and transport. Plugins own terminal
   presentation and workspace policy.
 - Preserve historical Git and npm artifacts. Never unpublish old packages.
@@ -49,7 +49,7 @@ Rex program metadata lives in spec/src/rex-programs.md beside the provider chapt
 
 Forgejo main requires passing named checks and PR merges, including admins; no
 direct pushes. Outdated conflict-free branches may merge when checks pass. Retain
-historical npm artifacts without restoring active npm/Rust package publication.
+historical npm artifacts without restoring active npm publication.
 
 Fork PR validation must fail before source checkout, never skip the required job.
 Review the exact fork head, promote that reviewed commit to a same-repository

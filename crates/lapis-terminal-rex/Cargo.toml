@@ -1,19 +1,19 @@
 [package]
 name = "lapis-terminal-rex"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 license = "Apache-2.0"
-publish = false
+publish = ["lapismd"]
 description = "Mirrors Rex terminal multiplexer sessions into a provider-neutral mux model"
 
 [dependencies]
-lapis-terminal-service = { path = "../lapis-terminal-service" }
+lapis-terminal-service = { path = "../lapis-terminal-service", version = "0.1", registry = "lapismd" }
 libc = "0.2"
-rex-client = { git = "https://code.ju.ma/lapismd/rex-client", rev = "80429e8a61887f4c5d541feb9dce13fa3c706a85" }
+rex-client = { git = "https://code.ju.ma/lapismd/rex-client", rev = "80429e8a61887f4c5d541feb9dce13fa3c706a85", version = "0.1", registry = "lapismd" }
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 
 [dev-dependencies]
-rex-client = { git = "https://code.ju.ma/lapismd/rex-client", rev = "80429e8a61887f4c5d541feb9dce13fa3c706a85", features = ["testkit"] }
+rex-client = { git = "https://code.ju.ma/lapismd/rex-client", rev = "80429e8a61887f4c5d541feb9dce13fa3c706a85", version = "0.1", registry = "lapismd", features = ["testkit"] }
 serde_json = "1"

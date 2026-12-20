@@ -17,11 +17,11 @@ retired npm, Deno, CLI, WebSocket or browser-client surfaces.
 
 | ID          | Requirement                                                                                                                                                                                                                                                                                          |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TH-ARCH-001 | The repository MUST retain `Cargo.toml`, `Cargo.lock` and `crates/lapis-terminal-service/**` in place. The crate MUST remain private with `publish = false`, and consumers MUST select it through exact Git revisions.                                                                               |
+| TH-ARCH-001 | The repository MUST retain `Cargo.toml`, `Cargo.lock` and `crates/lapis-terminal-service/**` in place. The crate MUST publish only to the LapisMD Forgejo Cargo registry. Existing hosts select exact Git revisions.                                                                               |
 | TH-ARCH-002 | The Rust service MUST own only PTY process, session and replay mechanics. Authentication, vault admission, transport, workspace policy and terminal presentation MUST remain host or plugin responsibilities.                                                                                        |
-| TH-ARCH-003 | Current source and CI MUST NOT restore npm packaging, Deno runtime code, a standalone CLI, WebSocket transport, native-library downloads or release publication. Historical artifacts and Git history MUST remain preserved; one-off archival mirroring MUST NOT restore active release publication. |
+| TH-ARCH-003 | Current source and CI MUST NOT restore npm packaging, Deno runtime code, a standalone CLI, WebSocket transport, native-library downloads or publication of those retired artifacts. Historical artifacts and Git history MUST remain preserved; one-off archival mirroring MUST NOT restore publication of retired artifacts. |
 | TH-ARCH-004 | Pull requests and main pushes MUST run the Rust-only source audit, formatting, Clippy with warnings denied, workspace tests, workspace build and mdBook build.                                                                                                                                       |
-| TH-ARCH-005 | `crates/lapis-terminal-rex/**` MUST remain a private crate (`publish = false`) that depends on `rex-client` by exact Git revision and on no retired surface. It MUST own only Rex session mirroring, pane streams and replay; admission, transport and presentation stay with hosts and plugins. Hosts choose a shell and its environment, and the provider uses the typed Rex Client layout.     |
+| TH-ARCH-005 | `crates/lapis-terminal-rex/**` MUST publish only to the LapisMD Forgejo Cargo registry and use an exact `rex-client` Git revision in the source workspace. It MUST own only Rex session mirroring, pane streams and replay; admission, transport and presentation stay with hosts and plugins. Hosts choose a shell and its environment, and the provider uses the typed Rex Client layout.     |
 
 The provider tracks the terminal's reported home separately from the sequence
 of foreground changes. Only a process reply supplies the home (TH-REX-022).
@@ -35,11 +35,10 @@ test has obtained the stream ID from attach. See the
 
 ## Forgejo migration and reproducible tooling
 
-The current Rust service stays private and is consumed through exact Forgejo Git
-revisions. The retired `@lapismd/terminal-host@0.1.0` package and existing tag are
+Existing native hosts consume the Rust service through exact Forgejo Git revisions. The retired `@lapismd/terminal-host@0.1.0` package and existing tag are
 archival imports only; they do not create an npm or crates.io release pipeline.
 Stable `terminal-host@<version>` Forgejo releases identify qualified commits for both
-private crates at their shared Cargo version. Publish the source tag after the
+crates at their shared Cargo version. Publish the source tag after the
 exact protected-main commit passes Rust and specification validation. Consumers
 pin the resolved revision. The Rex provider uses Rex Client `rex-client@0.1.0`.
 
@@ -83,3 +82,6 @@ unreachable, the job uses the runner-local archive, which only `main` saves. The
 store changes build time only; required checks and their results are unchanged.
 
 The Rex provider and its tests use the same exact Rex Client commit resolved from the published Cargo source tag.
+
+Publish the service first and verify the Rex archive against the Cargo registry.
+Both archives and the repository release must identify the same qualified main commit.

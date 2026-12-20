@@ -34,12 +34,12 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@741e9d07e73e763ca0a271b93e634322d4463445
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@3a2f70f584c7acc53e8a186a9104cbf3fa343826
         with:
           pnpm: "false"
           install: "false"
           initialize-jj: "true"
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/rust-cache@741e9d07e73e763ca0a271b93e634322d4463445
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/rust-cache@3a2f70f584c7acc53e8a186a9104cbf3fa343826
         with:
           save: ${{ github.ref == 'refs/heads/main' }}
           s3-bucket: ${{ vars.LAPIS_SCCACHE_BUCKET }}

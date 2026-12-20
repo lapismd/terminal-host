@@ -61,6 +61,8 @@ Spec Validator 0.2.4 is installed from the scoped Forgejo registry and held by t
 ## Changesets source release workflow
 
 Tracked Changesets files contain release notes and versioning configuration.
+The Changesets preview installs the Node toolchain only. Rust validation runs
+on the candidate pull request before publication.
 The workflow runs Changesets in disposable private metadata and uploads the
 next Cargo manifests, lockfile and changelog for the version pull request.
 The Rust-only audit still rejects a root npm manifest and tracked JavaScript

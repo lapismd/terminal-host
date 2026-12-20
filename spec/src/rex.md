@@ -76,4 +76,6 @@ the old stream's invalidation, and recovery after the block leaves and returns.
 
 The Rex client dependency is pinned to a released source commit. Provider tests qualify the selected client against the existing transport contract.
 
-The Rex provider shares the Terminal Host Cargo source release version with the PTY service.
+The Rex provider shares the Terminal Host release version with the PTY service.
+For packaged builds, Cargo resolves the published PTY service and Rex Client
+from the LapisMD Forgejo Cargo registry.

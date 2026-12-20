@@ -1,5 +1,11 @@
 # @lapismd/terminal-host
 
+## 0.1.2
+
+### Patch Changes
+
+- Publish the Rust service and Rex provider to the LapisMD Cargo registry.
+
 ## 0.1.0
 
 ### Minor Changes

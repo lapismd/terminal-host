@@ -37,4 +37,5 @@ admission and replay against the same locked build.
 
 The workspace lockfile records the pinned Rex Client source release used by the provider.
 
-The PTY service shares the Terminal Host Cargo source release version with the Rex provider.
+The PTY service publishes to the LapisMD Cargo registry before the Rex provider
+at their shared Terminal Host release version.

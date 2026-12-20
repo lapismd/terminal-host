@@ -2,6 +2,6 @@
   "name": "mise-npm-install",
   "private": true,
   "dependencies": {
-    "@lapismd/spec-validator": "0.2.4"
+    "@lapismd/spec-validator": "0.2.5"
   }
 }

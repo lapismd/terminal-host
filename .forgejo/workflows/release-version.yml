@@ -1,0 +1,27 @@
+name: Terminal Host Changesets
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+jobs:
+  version:
+    name: Prepare a private source version
+    if: github.repository == 'lapismd/terminal-host' && github.ref == 'refs/heads/main'
+    runs-on: [lapis-light]
+    timeout-minutes: 15
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@3a2f70f584c7acc53e8a186a9104cbf3fa343826
+        with:
+          install: "false"
+          pnpm: "false"
+      - name: Prepare Cargo sources from Changesets
+        run: mise exec -- sh ci/preview-source-version.sh "$RUNNER_TEMP/terminal-host-version"
+      - uses: https://data.forgejo.org/actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de
+        with:
+          name: terminal-host-version-${{ github.sha }}
+          path: ${{ runner.temp }}/terminal-host-version
+          if-no-files-found: error

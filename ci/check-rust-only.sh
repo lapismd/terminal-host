@@ -45,6 +45,7 @@ require_path spec/src/verification.md
 
 for path in $tracked; do
   case "$path" in
+    .changeset/config.json|.changeset/*.md) ;;
     .changeset/*|bin/*|scripts/*|src/*|tests/deno/*|.github/workflows/release.yml|deno.json|deno.jsonc|deno.lock|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|native-artifacts.json|spec-validator.config.mjs|tsconfig.json|vitest.config.ts)
       printf 'retired terminal-host path is tracked: %s\n' "$path" >&2
       failed=1

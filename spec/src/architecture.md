@@ -38,10 +38,10 @@ test has obtained the stream ID from attach. See the
 The current Rust service stays private and is consumed through exact Forgejo Git
 revisions. The retired `@lapismd/terminal-host@0.1.0` package and existing tag are
 archival imports only; they do not create an npm or crates.io release pipeline.
-Stable `cargo@<version>` Forgejo releases identify qualified commits for both
+Stable `terminal-host@<version>` Forgejo releases identify qualified commits for both
 private crates at their shared Cargo version. Publish the source tag after the
 exact protected-main commit passes Rust and specification validation. Consumers
-pin the resolved revision. The Rex provider uses Rex Client `cargo@0.1.0`.
+pin the resolved revision. The Rex provider uses Rex Client `rex-client@0.1.0`.
 
 | ID          | Requirement                                                                                                                                                                                                                                                                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

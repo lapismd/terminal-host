@@ -226,7 +226,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-terminal-rex"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "lapis-terminal-service",
  "libc",
@@ -239,7 +239,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-terminal-service"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "libc",
  "portable-pty",
@@ -404,8 +404,8 @@ dependencies = [
 
 [[package]]
 name = "rex-client"
-version = "0.1.0"
-source = "git+https://code.ju.ma/lapismd/rex-client?rev=80429e8a61887f4c5d541feb9dce13fa3c706a85#80429e8a61887f4c5d541feb9dce13fa3c706a85"
+version = "0.1.1"
+source = "git+https://code.ju.ma/lapismd/rex-client?rev=f6c90004d1813a5e2ae7ac6cbb20f85dbd6c53a7#f6c90004d1813a5e2ae7ac6cbb20f85dbd6c53a7"
 dependencies = [
  "base64",
  "futures-util",

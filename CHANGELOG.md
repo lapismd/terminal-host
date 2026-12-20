@@ -1,5 +1,11 @@
 # @lapismd/terminal-host
 
+## 0.1.3
+
+### Patch Changes
+
+- Use Rex Client 0.1.1 for the terminal provider's Forgejo source dependency.
+
 ## 0.1.2
 
 ### Patch Changes

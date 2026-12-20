@@ -79,3 +79,5 @@ It reads and writes compiler objects in the organization's shared S3-compatible
 store when the store settings are present. Without them, or when the store is
 unreachable, the job uses the runner-local archive, which only `main` saves. The
 store changes build time only; required checks and their results are unchanged.
+
+The Rex provider and its tests use the same exact Rex Client commit resolved from the published Cargo source tag.

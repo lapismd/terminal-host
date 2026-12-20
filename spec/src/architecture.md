@@ -85,3 +85,6 @@ The Rex provider and its tests use the same exact Rex Client commit resolved fro
 
 Publish the service first and verify the Rex archive against the Cargo registry.
 Both archives and the repository release must identify the same qualified main commit.
+
+The Cargo Changesets preview reports the current shared crate version when the
+release queue is empty.

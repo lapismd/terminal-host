@@ -57,3 +57,12 @@ Rust validation uses the shared compiler store described in the architecture
 chapter. It changes build time only, not the required checks.
 
 Spec Validator 0.2.4 is installed from the scoped Forgejo registry and held by the tracked mise tool lock.
+
+## Changesets source release workflow
+
+Tracked Changesets files contain release notes and versioning configuration.
+The workflow runs Changesets in disposable private metadata and uploads the
+next Cargo manifests, lockfile and changelog for the version pull request.
+The Rust-only audit still rejects a root npm manifest and tracked JavaScript
+or TypeScript. Publish the eventual repository-scoped tag from qualified
+protected main.

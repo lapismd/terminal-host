@@ -36,3 +36,5 @@ from Forgejo. The shared workspace regression still exercises PTY commands,
 admission and replay against the same locked build.
 
 The workspace lockfile records the pinned Rex Client source release used by the provider.
+
+The PTY service shares the Terminal Host Cargo source release version with the Rex provider.

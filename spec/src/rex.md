@@ -75,3 +75,5 @@ attach returns its initial stream ID (TH-REX-004). It then checks the view event
 the old stream's invalidation, and recovery after the block leaves and returns.
 
 The Rex client dependency is pinned to a released source commit. Provider tests qualify the selected client against the existing transport contract.
+
+The Rex provider shares the Terminal Host Cargo source release version with the PTY service.

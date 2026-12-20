@@ -5,7 +5,7 @@ rust = "1.100.1"
 sccache = "0.21.0"
 mdbook = "0.5.4"
 node = "24.19.0"
-"npm:@lapismd/spec-validator" = "0.2.3"
+"npm:@lapismd/spec-validator" = "0.2.4"
 jj = "0.45.1"
 
 [settings]

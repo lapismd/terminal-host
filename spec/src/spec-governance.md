@@ -55,3 +55,5 @@ The README carries the Forgejo CI and published specification badges.
 
 Rust validation uses the shared compiler store described in the architecture
 chapter. It changes build time only, not the required checks.
+
+Spec Validator 0.2.4 is installed from the scoped Forgejo registry and held by the tracked mise tool lock.

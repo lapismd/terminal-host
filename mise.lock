@@ -118,10 +118,10 @@ checksum = "sha256:57f71ab3652e797d84acddc79c81cc9ff1c6ddb2a1974cdb83f00fee9bff4
 url = "https://nodejs.org/dist/v24.19.0/node-v24.19.0-win-x64.zip"
 
 [[tools."npm:@lapismd/spec-validator"]]
-version = "0.2.3"
-aube = { path = ".mise/locks/npm-lapismd-spec-validator/0.2.3", digest = "sha256:ee22f74f54a1e0598a3ff01b45cd6ba45ebe445fcfd99d58cc6cd0e1f8292988" }
+version = "0.2.4"
+aube = { path = ".mise/locks/npm-lapismd-spec-validator/0.2.4", digest = "sha256:ffaf1575b405d2a9944a52067f30f1bd283bf4efc0c4d7035e014b126561c66b" }
 backend = "npm:@lapismd/spec-validator"
-specifiers = ["0.2.3"]
+specifiers = ["0.2.4"]
 
 [[tools.rust]]
 version = "1.100.1"

@@ -34,3 +34,5 @@ Inherited-environment qualification: the new allowlist case failed before the ch
 The Cargo lock resolves the Rex provider's connected-socket verifier cohort
 from Forgejo. The shared workspace regression still exercises PTY commands,
 admission and replay against the same locked build.
+
+The workspace lockfile records the pinned Rex Client source release used by the provider.

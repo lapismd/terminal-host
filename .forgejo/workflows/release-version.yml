@@ -9,6 +9,8 @@ jobs:
     if: github.repository == 'lapismd/terminal-host' && github.ref == 'refs/heads/main'
     runs-on: [lapis-light]
     timeout-minutes: 15
+    env:
+      MISE_DISABLE_TOOLS: "rust,sccache,mdbook,npm:@lapismd/spec-validator,jj"
     steps:
       - uses: https://data.forgejo.org/actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:

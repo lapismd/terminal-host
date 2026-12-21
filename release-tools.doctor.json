@@ -2,5 +2,22 @@
   "repository": "lapismd/terminal-host",
   "checks": [
     "Rust service CI / Verify Rust service (pull_request)"
-  ]
+  ],
+  "cargoPublication": {
+    "workflow": "release-cargo.yml",
+    "job": "cargo",
+    "step": "publish-cargo"
+  },
+  "supersession": {
+    "workflows": [
+      {
+        "workflow": "ci.yml",
+        "mode": "selective",
+        "admissionJob": "validate",
+        "publisherJobs": [
+          "pages"
+        ]
+      }
+    ]
+  }
 }

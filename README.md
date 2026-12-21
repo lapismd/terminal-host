@@ -3,12 +3,15 @@
 [![CI](https://code.ju.ma/lapismd/terminal-host/badges/workflows/ci.yml/badge.svg?branch=main)](https://code.ju.ma/lapismd/terminal-host/actions?workflow=ci.yml)
 [![Specification](https://img.shields.io/badge/specification-live-blue)](https://lapismd.pages.retin.eu/terminal-host/)
 
-This repository preserves `lapis-terminal-service`, the private Deno-free Rust
+This repository preserves `lapis-terminal-service`, the Deno-free Rust
 PTY engine used by native Lapis hosts. It owns process spawn, raw terminal I/O,
 bounded replay, session limits and process-group shutdown.
 
-The crate remains at `crates/lapis-terminal-service`, is not published to
-crates.io, and is consumed through exact Git revisions. Authentication, vault
+`lapis-terminal-service` and `lapis-terminal-rex` are published on the
+[LapisMD Forgejo Cargo registry](https://code.ju.ma/lapismd/-/packages). The
+[versioned releases](https://code.ju.ma/lapismd/terminal-host/releases) provide
+both crate archives and the source revision. Existing native hosts pin that
+revision on Forgejo. Authentication, vault
 admission, transport, workspace policy and terminal presentation stay with the
 owning host or plugin.
 
@@ -31,7 +34,7 @@ mise run cache:stats
 mise run cache:qualify
 ```
 
-Rust is pinned to the last successful GitHub toolchain. Cargo downloads and
+The qualified Rust toolchain is pinned in mise.lock. Cargo downloads and
 sccache compiler objects are restored by the shared, immutable release-tools
 actions. `CARGO_INCREMENTAL=0` enables reusable compiler caching. Compilation
 uses the heavy runner class; Pages delivery uses the light class. No credentials
@@ -41,7 +44,8 @@ Forgejo is authoritative for source and checks; main requires green PR checks
 and rejects direct pushes, including administrators. GitHub is a one-way source
 mirror with Actions disabled; contribute through Forgejo PRs. The retired npm version `0.1.0` is archived in the
 [Forgejo package registry](https://code.ju.ma/lapismd/-/packages/npm/%40lapismd%2Fterminal-host).
-This private Rust workspace does not create new npm or crates.io releases.
+The Changesets preview prepares changes for the next coordinated Cargo version.
+The Cargo release workflow requires the exact commit from validated protected main.
 
 The [published specification](https://lapismd.pages.retin.eu/terminal-host/)
 is deployed from validated main artifacts with an exact source receipt.

@@ -47,3 +47,12 @@ run = [{task="install"}, {task="check"}, {task="test"}, {task="build"}, {task="s
 [tasks."cache:qualify"]
 description = "Prove cold/warm/source-invalidation cache behavior in a disposable workspace"
 run = "sh ci/check-compiler-cache.sh"
+
+[tasks."doctor:local"]
+run = "npm exec --yes --package=@lapismd/release-tools@0.11.6 -- release-tools doctor --local"
+
+[tasks."doctor:forgejo"]
+run = "npm exec --yes --package=@lapismd/release-tools@0.11.6 -- release-tools doctor"
+
+[tasks."release:cargo:preflight"]
+run = "cargo package --workspace --registry lapismd --locked --no-verify"

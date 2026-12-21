@@ -56,7 +56,7 @@ The README carries the Forgejo CI and published specification badges.
 Rust validation uses the shared compiler store described in the architecture
 chapter. It changes build time only, not the required checks.
 
-Spec Validator 0.2.4 is installed from the scoped Forgejo registry and held by the tracked mise tool lock.
+Spec Validator 0.2.5 is installed from the scoped Forgejo registry and held by the tracked mise tool lock.
 
 ## Changesets source release workflow
 
@@ -73,3 +73,8 @@ A Changesets preview with no pending release note emits the current version and
 an empty list of consumed notes.
 
 Changesets records the Rex Client source pin update in Terminal Host 0.1.3.
+
+The Cargo release workflow packages both crates, checks their source receipts,
+and publishes the registry archives and a repository-named release from the
+selected protected main commit. Only manual release dispatch may obtain its
+scoped Forgejo credentials. The Changesets preview remains the version plan.

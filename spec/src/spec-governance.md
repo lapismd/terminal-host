@@ -78,3 +78,6 @@ The Cargo release workflow packages both crates, checks their source receipts,
 and publishes the registry archives and a repository-named release from the
 selected protected main commit. Only manual release dispatch may obtain its
 scoped Forgejo credentials. The Changesets preview remains the version plan.
+
+Cargo rehearsal run 59 found that the Linux runner image omitted jq.
+The publisher and validation workflow both execute the pinned tool from mise.

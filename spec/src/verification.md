@@ -48,3 +48,7 @@
 | TH-GOV-005  | Implemented | spec-validator.config.json; local doctor (10 checks), index and semantic search pass on locked Node 24.19.0; hosted table validation, book and spec-first pass.                                                                                                                                                                                                                                                 |
 
 The Rex Client source-tag bump passed 47 locked Rex provider tests.
+
+Release evidence for TH-ARCH-001 and TH-ARCH-005 includes the checksummed
+Forgejo Cargo release attachments, `.forgejo/workflows/release-cargo.yml` and
+Release Tools Doctor. The packaging preflight runs before native compilation.

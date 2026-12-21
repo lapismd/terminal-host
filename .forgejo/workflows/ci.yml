@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
     inputs:
       qualify-cache:
@@ -11,10 +11,17 @@ on:
         type: boolean
         default: false
 concurrency:
-  group: terminal-host-${{ github.event.pull_request.number || github.ref }}
+  group: terminal-host-${{ github.event_name }}-${{ github.event.pull_request.number || format('{0}-{1}', github.sha, github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  closed:
+    name: Cancel validation of a closed pull request
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: [lapis-light]
+    steps:
+      - run: echo 'The pull request was closed.'
   validate:
+    if: github.event.action != 'closed'
     name: Verify Rust service
     runs-on: [lapis-docker]
     timeout-minutes: 30
@@ -34,12 +41,32 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@3a2f70f584c7acc53e8a186a9104cbf3fa343826
+      - name: Cancel superseded main validation
+        if: github.event_name == 'push'
+        uses: https://code.ju.ma/lapismd/release-tools/actions/supersession@a492fd908e04c3a2ecde738671befd13acc5d520
+        with:
+          mode: cancel
+          publishers: '["Publish canonical specification"]'
+          token: ${{ forge.token }}
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@a492fd908e04c3a2ecde738671befd13acc5d520
         with:
           pnpm: "false"
           install: "false"
           initialize-jj: "true"
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/rust-cache@3a2f70f584c7acc53e8a186a9104cbf3fa343826
+      - name: Canonical specification and exact source range
+        env:
+          SPEC_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SPEC_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "$SPEC_BASE" ] || [ "$SPEC_BASE" = 0000000000000000000000000000000000000000 ]; then
+            SPEC_BASE=$(git rev-parse "$SPEC_HEAD^1")
+          fi
+          mise run spec -- --base "$SPEC_BASE" --head "$SPEC_HEAD"
+      - name: Check Release Tools policy and Cargo packaging
+        run: |
+          mise run doctor:local
+          mise run release:cargo:preflight
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/rust-cache@a492fd908e04c3a2ecde738671befd13acc5d520
         with:
           save: ${{ github.ref == 'refs/heads/main' }}
           s3-bucket: ${{ vars.LAPIS_SCCACHE_BUCKET }}
@@ -52,17 +79,8 @@ jobs:
         run: mise run check
       - name: Workspace tests
         run: mise run test
-      - name: Build private Rust crates
+      - name: Build Rust crates
         run: mise run build
-      - name: Canonical specification and exact source range
-        env:
-          SPEC_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          SPEC_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          if [ -z "$SPEC_BASE" ] || [ "$SPEC_BASE" = 0000000000000000000000000000000000000000 ]; then
-            SPEC_BASE=$(git rev-parse "$SPEC_HEAD^1")
-          fi
-          mise run spec -- --base "$SPEC_BASE" --head "$SPEC_HEAD"
       - name: Prove actual workspace compiler caching
         if: github.event_name == 'workflow_dispatch' && inputs.qualify-cache == true
         run: mise run cache:qualify
@@ -111,29 +129,28 @@ jobs:
           (cd incoming && sha256sum --check specification.tar.gz.sha256)
           mkdir book
           tar -xzf incoming/specification.tar.gz -C book
-      - name: Ensure this main revision is still current
-        id: current
+      - name: Admit only the current main revision
+        id: supersession-publication
+        uses: https://code.ju.ma/lapismd/release-tools/actions/supersession@a492fd908e04c3a2ecde738671befd13acc5d520
+        with:
+          mode: publish
+          publishers: '["Publish canonical specification"]'
+          receipt: book/source.json
+          token: ${{ forge.token }}
+      - name: Require the admission result
+        id: supersession-output
         env:
-          SOURCE_COMMIT: ${{ github.sha }}
-        run: |
-          node --input-type=module <<'JS'
-          import fs from 'node:fs';
-          const response = await fetch('https://code.ju.ma/api/v1/repos/lapismd/terminal-host/branches/main', {redirect:'error',signal:AbortSignal.timeout(30000)});
-          if (!response.ok) throw Error(`main lookup failed: ${response.status}`);
-          const current = (await response.json()).commit.id === process.env.SOURCE_COMMIT;
-          const receipt = JSON.parse(fs.readFileSync('book/source.json'));
-          if (receipt.commit !== process.env.SOURCE_COMMIT || receipt.repository !== 'lapismd/terminal-host') throw Error('book source mismatch');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, `current=${current}\n`);
-          JS
+          PUBLICATION_CURRENT: ${{ steps.supersession-publication.outputs.current }}
+        run: test "$PUBLICATION_CURRENT" = true || test "$PUBLICATION_CURRENT" = false
       - name: Upload specification to existing Pages
-        if: steps.current.outputs.current == 'true'
+        if: steps.supersession-publication.outputs.current == 'true'
         uses: https://codeberg.org/git-pages/action@2b24bbb7ff943d3c8fe1df91326adec66daea6dd
         with:
           site: https://lapismd.pages.retin.eu/terminal-host/
           source: book/
           token: ${{ forge.token }}
       - name: Verify published source and chapter
-        if: steps.current.outputs.current == 'true'
+        if: steps.supersession-publication.outputs.current == 'true'
         env:
           SOURCE_COMMIT: ${{ github.sha }}
         run: |

@@ -1,0 +1,52 @@
+name: Terminal Host Forgejo Cargo release
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact protected main revision
+        type: string
+        required: true
+      publish:
+        description: Publish the qualified Cargo versions and attach their archives
+        type: boolean
+        default: false
+enable-openid-connect: true
+concurrency:
+  group: terminal-host-cargo-release
+  cancel-in-progress: false
+jobs:
+  cargo:
+    name: Qualify or publish Terminal Host Cargo archives
+    if: github.ref == 'refs/heads/main'
+    runs-on: [lapis-docker]
+    timeout-minutes: 30
+    env:
+      MISE_YES: "1"
+      MISE_LOCKED: "1"
+      MISE_ENABLE_TOOLS: rust,sccache,node
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@a492fd908e04c3a2ecde738671befd13acc5d520
+        with:
+          install: "false"
+          pnpm: "false"
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/rust-cache@a492fd908e04c3a2ecde738671befd13acc5d520
+        with:
+          save: false
+          s3-bucket: ${{ vars.LAPIS_SCCACHE_BUCKET }}
+          s3-endpoint: ${{ vars.LAPIS_SCCACHE_ENDPOINT }}
+          s3-access-key-id: ${{ secrets.LAPIS_SCCACHE_ACCESS_KEY_ID }}
+          s3-secret-access-key: ${{ secrets.LAPIS_SCCACHE_SECRET_ACCESS_KEY }}
+      - name: Verify release runner tools
+        run: command -v jq curl tar sha256sum
+      - name: Qualify or publish the tagged Cargo release
+        id: publish-cargo
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          PUBLISH_CARGO: ${{ inputs.publish }}
+          RELEASE_REPOSITORY_AUDIENCE: ${{ vars.CARGO_RELEASE_REPOSITORY_AUDIENCE }}
+          RELEASE_PACKAGE_AUDIENCE: ${{ vars.CARGO_RELEASE_PACKAGE_AUDIENCE }}
+        run: mise exec -- bash ci/release-cargo.sh

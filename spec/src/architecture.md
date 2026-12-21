@@ -1,6 +1,6 @@
 # Architecture
 
-The repository preserves one private Rust workspace with the
+The repository preserves one Rust workspace with the
 `lapis-terminal-service` crate and the `lapis-terminal-rex` multiplexer
 provider. Native hosts consume it through an
 exact Git revision. The crate owns PTY process and replay mechanics; callers
@@ -38,8 +38,9 @@ test has obtained the stream ID from attach. See the
 Existing native hosts consume the Rust service through exact Forgejo Git revisions. The retired `@lapismd/terminal-host@0.1.0` package and existing tag are
 archival imports only; they do not create an npm or crates.io release pipeline.
 Stable `terminal-host@<version>` Forgejo releases identify qualified commits for both
-crates at their shared Cargo version. Publish the source tag after the
-exact protected-main commit passes Rust and specification validation. Consumers
+crates at their shared Cargo version. Publish to Forgejo Cargo after the exact protected-main commit passes Rust and
+specification validation. The coordinated release attaches both published
+archives and records their checksums. Consumers
 pin the resolved revision. The Rex provider uses Rex Client `rex-client@0.1.1`.
 
 | ID          | Requirement                                                                                                                                                                                                                                                                                                                                             |
@@ -88,3 +89,8 @@ Both archives and the repository release must identify the same qualified main c
 
 The Cargo Changesets preview reports the current shared crate version when the
 release queue is empty.
+
+Release Tools 0.11.6 provides CI setup, compiler caching and Doctor. Cargo
+archive packaging, local Doctor and the range-specific spec check run before
+native compilation. Supersession stops obsolete validation while active Pages writers finish.
+Manual cache qualification uses a separate run group.

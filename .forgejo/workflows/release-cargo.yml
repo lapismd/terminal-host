@@ -23,7 +23,7 @@ jobs:
     env:
       MISE_YES: "1"
       MISE_LOCKED: "1"
-      MISE_ENABLE_TOOLS: rust,sccache,node
+      MISE_ENABLE_TOOLS: rust,sccache,node,jq
     steps:
       - uses: https://data.forgejo.org/actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -41,7 +41,7 @@ jobs:
           s3-access-key-id: ${{ secrets.LAPIS_SCCACHE_ACCESS_KEY_ID }}
           s3-secret-access-key: ${{ secrets.LAPIS_SCCACHE_SECRET_ACCESS_KEY }}
       - name: Verify release runner tools
-        run: command -v jq curl tar sha256sum
+        run: mise run release:cargo:tools
       - name: Qualify or publish the tagged Cargo release
         id: publish-cargo
         env:

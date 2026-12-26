@@ -50,10 +50,10 @@ description = "Prove cold/warm/source-invalidation cache behavior in a disposabl
 run = "sh ci/check-compiler-cache.sh"
 
 [tasks."doctor:local"]
-run = "npm exec --yes --package=@lapismd/release-tools@0.11.6 -- release-tools doctor --local"
+run = "npm exec --yes --package=@lapismd/release-tools@0.11.12 -- release-tools doctor --local"
 
 [tasks."doctor:forgejo"]
-run = "npm exec --yes --package=@lapismd/release-tools@0.11.6 -- release-tools doctor"
+run = "npm exec --yes --package=@lapismd/release-tools@0.11.12 -- release-tools doctor"
 
 [tasks."release:cargo:tools"]
 run = "bash -n ci/release-cargo.sh && jq --version && command -v curl && command -v tar && command -v sha256sum"

@@ -91,7 +91,9 @@ The Cargo Changesets preview reports the current shared crate version when the
 release queue is empty.
 
 CI uses immutable Release Tools actions for setup and compiler caching. The
-local and authenticated Doctor tasks run the exact released CLI pinned in
+validation, Cargo release and version workflows pin the 0.11.12 setup action.
+They request the locked Rust toolchain and the tools needed by each workflow.
+The local and authenticated Doctor tasks run the exact released CLI pinned in
 `mise.toml`. Cargo archive packaging, local Doctor and the range-specific spec
 check run before native compilation. Supersession stops obsolete validation
 while active Pages writers finish. Manual cache qualification uses a separate

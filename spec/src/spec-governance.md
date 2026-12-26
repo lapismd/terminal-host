@@ -44,6 +44,9 @@ The locked external Node runtime and exact-check doctor policy are part of
 repository CI configuration and follow the same mapped specification discipline.
 Changes to the exact Release Tools Doctor pins in mise require the same
 canonical review and hosted checks as other CI tooling changes.
+Shared setup action updates are governed CI changes. Record the released pin
+in the architecture chapter and verify the full base-to-head range before
+merging the action update.
 
 Qualified deployment receipts identify the repository and exact source commit.
 The migration record distinguishes source protection from the GitHub mirror

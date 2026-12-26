@@ -48,7 +48,7 @@ jobs:
           mode: cancel
           publishers: '["Publish canonical specification"]'
           token: ${{ forge.token }}
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@a492fd908e04c3a2ecde738671befd13acc5d520
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@a477d94b0cd19335d296a927cf00175b351cde34
         with:
           pnpm: "false"
           install: "false"

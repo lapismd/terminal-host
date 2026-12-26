@@ -90,10 +90,12 @@ Both archives and the repository release must identify the same qualified main c
 The Cargo Changesets preview reports the current shared crate version when the
 release queue is empty.
 
-Release Tools 0.11.6 provides CI setup, compiler caching and Doctor. Cargo
-archive packaging, local Doctor and the range-specific spec check run before
-native compilation. Supersession stops obsolete validation while active Pages writers finish.
-Manual cache qualification uses a separate run group.
+CI uses immutable Release Tools actions for setup and compiler caching. The
+local and authenticated Doctor tasks run the exact released CLI pinned in
+`mise.toml`. Cargo archive packaging, local Doctor and the range-specific spec
+check run before native compilation. Supersession stops obsolete validation
+while active Pages writers finish. Manual cache qualification uses a separate
+run group.
 
 The locked jq executable is installed with the Cargo publisher toolchain.
 PR validation invokes the same release tool preflight before packaging.

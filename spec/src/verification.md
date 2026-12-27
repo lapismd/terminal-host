@@ -56,3 +56,7 @@ Release Tools Doctor. The packaging preflight runs before native compilation.
 The setup action update exercises TH-GOV-002 against the exact branch range.
 [Run 69](https://code.ju.ma/lapismd/terminal-host/actions/runs/69) rejected the
 workflow change until the architecture and governance chapters recorded the pin.
+
+The Release Tools 0.11.13 Doctor and immutable setup pins passed the local
+locked Rust, canonical specification and Cargo packaging lanes. See the
+[qualification record](../records/2026-12-27-release-tools-0-11-13.md).

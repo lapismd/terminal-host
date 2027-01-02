@@ -60,3 +60,9 @@ workflow change until the architecture and governance chapters recorded the pin.
 The Release Tools 0.11.13 Doctor and immutable setup pins passed the local
 locked Rust, canonical specification and Cargo packaging lanes. See the
 [qualification record](../records/2026-12-27-release-tools-0-11-13.md).
+
+For TH-ARCH-007, the Rust cache and supersession action trees at
+`a492fd908e04c3a2ecde738671befd13acc5d520` match the corresponding trees at
+the immutable Release Tools 0.11.13 revision
+`be9cfc16048f8a4e34e53c3a37774ecf2a0265ee`. The grouped workflow update
+covers both Rust cache callers and both supersession callers.

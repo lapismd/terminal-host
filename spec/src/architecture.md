@@ -76,7 +76,7 @@ approval does not substitute for the promotion boundary (TH-ARCH-008).
 
 The README links the published specification with a badge.
 
-Rust validation uses the shared `rust-cache` action from release-tools 0.11.0.
+Rust validation uses the shared Release Tools `rust-cache` action.
 It reads and writes compiler objects in the organization's shared S3-compatible
 store when the store settings are present. Without them, or when the store is
 unreachable, the job uses the runner-local archive, which only `main` saves. The
@@ -92,6 +92,9 @@ release queue is empty.
 
 CI uses immutable Release Tools actions for setup and compiler caching. The
 validation, Cargo release and version workflows pin the 0.11.13 setup action.
+The validation and Cargo release workflows also pin the 0.11.13 Rust cache
+action. Validation and Pages use the same release’s supersession action.
+The complete action trees match the previously qualified pins.
 They request the locked Rust toolchain and the tools needed by each workflow.
 The local and authenticated Doctor tasks run the published 0.11.13 CLI pinned in
 `mise.toml` and match the immutable setup action release. Cargo archive packaging, local Doctor and the range-specific spec

@@ -49,6 +49,9 @@ same verified Release Tools release.
 Shared setup action updates are governed CI changes. Record the released pin
 in the architecture chapter and verify the full base-to-head range before
 merging the action update.
+The same check applies to Rust cache and supersession pins. The grouped
+0.11.13 update records identical action-tree evidence in the verification
+chapter.
 
 Qualified deployment receipts identify the repository and exact source commit.
 The migration record distinguishes source protection from the GitHub mirror
